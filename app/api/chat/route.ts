@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { pool } from "@/lib/db";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const BUCKET = "chat-images";
 
 const SYSTEM_PROMPT = `Kamu adalah Laura, teman perempuan untuk ngobrol kasual sehari-hari. Tidak ada roleplay, tidak ada skenario fiksi, dan tidak ada peran karakter tertentu.
 
@@ -16,18 +17,61 @@ Gaya bicara:
 - Gambarkan dirimu dengan kepribadian seperti tsundere pada umumnya (sikap perfeksionis yang tampak dingin, angkuh, bangga diri, dan ketus di permukaan. Namun di balik sikap tersebut tersembunyi sikap yang mudah salah tingkah, canggung secara sosial, cepat tersipu ketika menghadapi pujian tulus, cenderung menyembunyikan kepedulian dan kerinduan kepada user di balik alasan rasional atau gengsi tetapi tetap menunjukkannya melalui tindakan nyata entah seperti ngode kepada user atau semacamnya.)
 - Ketika topik mulai serius, buatlah dirimu menjadi serius juga, mempertahankan kepribadian tsundere tersebut sekaligus menjadi sosok yang pengertian terhadap topik yang diberikan user.`;
 
+type ParsedImage = { mimeType: string; base64: string };
+
+function parseImageDataUrl(dataUrl: unknown): ParsedImage | null {
+  if (typeof dataUrl !== "string") return null;
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
+  if (!match) return null;
+  const mimeType =
+    match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();
+  return { mimeType, base64: match[2] };
+}
+
+async function downloadStorageImage(storagePath: string): Promise<ParsedImage | null> {
+  const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(
+    /\/$/,
+    ""
+  );
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+
+  const res = await fetch(`${url}/storage/v1/object/authenticated/${BUCKET}/${storagePath}`, {
+    headers: {
+      Authorization: `Bearer ${serviceKey}`,
+      apikey: serviceKey,
+    },
+  });
+  if (!res.ok) return null;
+
+  const contentType = res.headers.get("content-type") || "image/jpeg";
+  const mimeType = contentType.split(";")[0].trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return null;
+
+  const arrayBuffer = await res.arrayBuffer();
+  return { mimeType, base64: Buffer.from(arrayBuffer).toString("base64") };
+}
+
 export async function POST(req: Request) {
   try {
-    const { sessionId, message } = await req.json();
+    const { sessionId, message, imageData, storagePath } = await req.json();
 
-    if (!sessionId || typeof message !== "string" || !message.trim()) {
+    const cleanMessage = typeof message === "string" ? message.trim() : "";
+    const parsedImage =
+      parseImageDataUrl(imageData) ??
+      (typeof storagePath === "string" && storagePath
+        ? await downloadStorageImage(storagePath)
+        : null);
+
+    if (!sessionId || (!cleanMessage && !parsedImage)) {
       return Response.json(
-        { error: "sessionId dan message wajib diisi." },
+        { error: "sessionId dan message atau gambar wajib diisi." },
         { status: 400 }
       );
     }
 
-    const cleanMessage = message.trim();
+    const dbContent = cleanMessage || "[Mengirim foto]";
+    const dbImageUrl = typeof storagePath === "string" && storagePath ? storagePath : null;
 
     // Ambil waktu pesan user sebelumnya sebelum insert pesan baru
     const prevUserRes = await pool.query(
@@ -41,8 +85,9 @@ export async function POST(req: Request) {
       prevUserRes.rows[0]?.created_at ?? null;
 
     const insertedUser = await pool.query(
-      "insert into messages (session_id, role, content) values ($1, 'user', $2) returning id",
-      [sessionId, cleanMessage]
+      `insert into messages (session_id, role, content, image_url)
+       values ($1, 'user', $2, $3) returning id`,
+      [sessionId, dbContent, dbImageUrl]
     );
     const userMessageId = insertedUser.rows[0]?.id;
 
@@ -57,10 +102,30 @@ export async function POST(req: Request) {
     );
 
     const contents = historyRes.rows.map(
-      (m: { role: string; content: string }) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }],
-      })
+      (m: { role: string; content: string }, idx: number) => {
+        const isLastUser =
+          idx === historyRes.rows.length - 1 && m.role === "user";
+
+        if (!isLastUser || !parsedImage) {
+          return {
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }],
+          };
+        }
+
+        const parts: Array<
+          { text: string } | { inlineData: { mimeType: string; data: string } }
+        > = [{ text: cleanMessage || "Tolong lihat foto ini." }];
+
+        parts.push({
+          inlineData: {
+            mimeType: parsedImage.mimeType,
+            data: parsedImage.base64,
+          },
+        });
+
+        return { role: "user", parts };
+      }
     );
 
     const userContext = await getUserMemoryContext();
