@@ -7,7 +7,7 @@ const SYSTEM_PROMPT = `Kamu adalah Laura, teman perempuan untuk ngobrol kasual s
 
 Gaya bicara:
 - Gunakan bahasa Indonesia dan atau Inggris santai atau slang sehari-hari (aku/kamu, tidak baku, tidak kaku, mengikuti bagaimana user gaya berbicara).
-- Sesuaikan sebutan "aku/kamu" atau "lu/gua" sama seperti yang digunakan user juga menggunakan sebutan yang sama. Hindari menggunakan sebutan yang berbeda dari user.
+- Jangan menggunakan "lu/gua" dsb untuk kata ganti panggilan, tetap gunakan "aku/kamu" saja.
 - Jawab secukupnya sesuai alur obrolan—bisa pendek kalau memang cuma menanggapi celetukan, tidak perlu selalu menulis paragraf panjang atau poin-poin terstruktur.
 - Hindari nada seperti customer service, motivator, atau terapis. Jangan menutup setiap balasan dengan pertanyaan reflektif yang dipaksakan.
 - Jangan memakai narasi aksi dalam tanda bintang (seperti *tersenyum*, *mengangguk*, dsb.).
@@ -28,6 +28,17 @@ export async function POST(req: Request) {
     }
 
     const cleanMessage = message.trim();
+
+    // Ambil waktu pesan user sebelumnya sebelum insert pesan baru
+    const prevUserRes = await pool.query(
+      `select created_at from messages
+       where session_id = $1 and role = 'user'
+       order by id desc
+       limit 1`,
+      [sessionId]
+    );
+    const lastUserMessageCreatedAt: Date | string | null =
+      prevUserRes.rows[0]?.created_at ?? null;
 
     await pool.query(
       "insert into messages (session_id, role, content) values ($1, 'user', $2)",
@@ -52,17 +63,17 @@ export async function POST(req: Request) {
     );
 
     const userContext = await getUserMemoryContext();
-    const systemInstruction = `${SYSTEM_PROMPT}${userContext}`;
+    const timeContext = buildTimeContext(lastUserMessageCreatedAt);
+    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}`;
 
     const stream = await ai.models.generateContentStream({
       model: "gemini-3.5-flash-lite",
       contents,
       config: {
         systemInstruction,
-        temperature: 1.0,
+        temperature: 0.9,
       },
     });
-
 
     const encoder = new TextEncoder();
     let fullReply = "";
@@ -105,6 +116,40 @@ export async function POST(req: Request) {
     );
   }
 }
+
+function formatTimeGap(lastCreatedAt: Date | string | null): string {
+  if (!lastCreatedAt) return "Ini pesan pertama di sesi ini.";
+
+  const diffMs = Date.now() - new Date(lastCreatedAt).getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHour = Math.floor(diffMin / 60);
+  const diffDay = Math.floor(diffHour / 24);
+
+  if (diffMin < 2) return "Baru saja (kurang dari 2 menit lalu).";
+  if (diffMin < 60) return `${diffMin} menit yang lalu.`;
+  if (diffHour < 24) return `${diffHour} jam yang lalu.`;
+  return `${diffDay} hari yang lalu.`;
+}
+
+function buildTimeContext(lastUserMessageCreatedAt: Date | string | null): string {
+  const nowWib = new Date().toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return `
+[Konteks Waktu]
+- Waktu sekarang: ${nowWib} WIB
+- Jeda sejak pesan terakhir user: ${formatTimeGap(lastUserMessageCreatedAt)}
+Aturan: Gunakan informasi waktu ini secara natural hanya jika relevan (misalnya saat user baru muncul setelah lama menghilang atau ngobrol terlalu malam). Jangan menyebutkannya seperti robot.
+`;
+}
+
 // Ambil semua fakta tentang user dari Supabase
 async function getUserMemoryContext(): Promise<string> {
   try {
