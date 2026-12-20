@@ -438,46 +438,48 @@ export default function Home() {
     : messages.map((msg, originalIndex) => ({ msg, originalIndex }));
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
-      <div className="w-full max-w-2xl flex flex-col flex-1 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
-        <header className="px-4 py-3 border-b border-zinc-800 font-semibold flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span>Laura</span>
-            {relationship && (
-              <span className="text-[11px] font-normal text-zinc-400 bg-zinc-950 border border-zinc-800 px-2 py-0.5 rounded-full truncate">
-                {relationship.closeness}/100 · {relationship.mood}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="text-xs text-zinc-400 hover:text-zinc-200 shrink-0"
-          >
-            Reset chat
-          </button>
-        </header>
-
-        <div className="px-3 py-2 border-b border-zinc-800 bg-zinc-950/60 flex items-center gap-2">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari kata kunci di riwayat..."
-            className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-blue-500"
-          />
-          {searchQuery && (
+    <main className="h-dvh overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
+      <div className="w-full max-w-2xl flex flex-col flex-1 min-h-0 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
+        <div className="shrink-0 relative z-20 bg-zinc-900 shadow-md">
+          <header className="px-4 py-3 border-b border-zinc-800 font-semibold flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span>Laura</span>
+              {relationship && (
+                <span className="text-[11px] font-normal text-zinc-400 bg-zinc-950 border border-zinc-800 px-2 py-0.5 rounded-full truncate">
+                  {relationship.closeness}/100 · {relationship.mood}
+                </span>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
-              className="text-xs text-zinc-400 hover:text-zinc-200 px-1.5"
+              onClick={handleReset}
+              className="text-xs text-zinc-400 hover:text-zinc-200 shrink-0"
             >
-              Hapus
+              Reset chat
             </button>
-          )}
+          </header>
+
+          <div className="px-3 py-2 border-b border-zinc-800 bg-zinc-950 flex items-center gap-2">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari kata kunci di riwayat..."
+              className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-blue-500"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-xs text-zinc-400 hover:text-zinc-200 px-1.5"
+              >
+                Hapus
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex-1 p-4 space-y-3 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto relative z-0">
           {visibleMessages.length === 0 && (
             <p className="text-zinc-500 text-sm text-center mt-10">
               {normalizedQuery
@@ -620,7 +622,7 @@ export default function Home() {
         </div>
 
         {pendingImage && (
-          <div className="px-3 pt-2 border-t border-zinc-800 bg-zinc-950/60 flex items-center gap-3">
+          <div className="shrink-0 px-3 pt-2 border-t border-zinc-800 bg-zinc-950/60 flex items-center gap-3">
             <img
               src={pendingImage}
               alt="Preview"
@@ -639,7 +641,7 @@ export default function Home() {
 
         <form
           onSubmit={handleSubmit}
-          className="p-3 border-t border-zinc-800 flex items-end gap-2"
+          className="shrink-0 p-3 border-t border-zinc-800 bg-zinc-900 flex items-end gap-2"
         >
           <input
             ref={fileInputRef}
@@ -665,6 +667,14 @@ export default function Home() {
             onChange={(e) => {
               setInput(e.target.value);
               resizeTextarea();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (!loading && sessionId && (input.trim() || pendingImage)) {
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }
             }}
             placeholder="Ketik atau tulis pesan disini..."
             className="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm leading-relaxed max-h-32 overflow-y-auto resize-none focus:outline-none focus:border-blue-500"
