@@ -17,7 +17,7 @@ export async function GET() {
     }
 
     const messagesRes = await pool.query(
-      "select role, content from messages where session_id = $1 order by id asc",
+      "select id, role, content from messages where session_id = $1 order by id asc",
       [session.id]
     );
 

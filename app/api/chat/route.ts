@@ -40,10 +40,11 @@ export async function POST(req: Request) {
     const lastUserMessageCreatedAt: Date | string | null =
       prevUserRes.rows[0]?.created_at ?? null;
 
-    await pool.query(
-      "insert into messages (session_id, role, content) values ($1, 'user', $2)",
+    const insertedUser = await pool.query(
+      "insert into messages (session_id, role, content) values ($1, 'user', $2) returning id",
       [sessionId, cleanMessage]
     );
+    const userMessageId = insertedUser.rows[0]?.id;
 
     const historyRes = await pool.query(
       `select role, content from (
@@ -106,6 +107,7 @@ export async function POST(req: Request) {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
+        ...(userMessageId ? { "X-User-Message-Id": String(userMessageId) } : {}),
       },
     });
   } catch (error) {

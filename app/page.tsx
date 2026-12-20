@@ -136,7 +136,10 @@ export default function Home() {
     }
   }
 
-  async function streamChatRequest(payload: Record<string, unknown>) {
+  async function streamChatRequest(
+    payload: Record<string, unknown>,
+    onUserMessageId?: (id: string) => void
+  ) {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -145,6 +148,11 @@ export default function Home() {
 
     if (!res.ok || !res.body) {
       throw new Error("Gagal terhubung ke server AI.");
+    }
+
+    const userMsgId = res.headers.get("X-User-Message-Id");
+    if (userMsgId && onUserMessageId) {
+      onUserMessageId(userMsgId);
     }
 
     const reader = res.body.getReader();
@@ -176,6 +184,7 @@ export default function Home() {
 
     const cleanText = input.trim();
     const imageToSend = pendingImage;
+    const userBubbleIndex = messages.length;
 
     setMessages((prev) => [
       ...prev,
@@ -196,11 +205,22 @@ export default function Home() {
     setLoading(true);
 
     try {
-      await streamChatRequest({
-        sessionId,
-        message: cleanText,
-        imageData: imageToSend,
-      });
+      await streamChatRequest(
+        {
+          sessionId,
+          message: cleanText,
+          imageData: imageToSend,
+        },
+        (id) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            if (next[userBubbleIndex]?.role === "user") {
+              next[userBubbleIndex] = { ...next[userBubbleIndex], id };
+            }
+            return next;
+          });
+        }
+      );
     } catch {
       setMessages((prev) => {
         const next = [...prev];
