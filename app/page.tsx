@@ -11,9 +11,15 @@ type Message = {
   failed?: boolean;
 };
 
+type RelationshipBadge = {
+  closeness: number;
+  mood: string;
+};
+
 export default function Home() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [relationship, setRelationship] = useState<RelationshipBadge | null>(null);
   const [input, setInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,6 +37,19 @@ export default function Home() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  async function loadRelationshipState() {
+    try {
+      const res = await fetch("/api/state");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (typeof data?.closeness === "number" && typeof data?.mood === "string") {
+        setRelationship({ closeness: data.closeness, mood: data.mood });
+      }
+    } catch {
+      // Abaikan kalau gagal
+    }
+  }
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -44,6 +63,9 @@ export default function Home() {
         }
       } catch {
         // Biarkan kosong jika gagal memuat awal
+      }
+      if (active) {
+        await loadRelationshipState();
       }
     })();
     return () => {
@@ -268,6 +290,7 @@ export default function Home() {
       });
     } finally {
       setLoading(false);
+      await loadRelationshipState();
     }
   }
 
@@ -302,6 +325,7 @@ export default function Home() {
       });
     } finally {
       setLoading(false);
+      await loadRelationshipState();
     }
   }
 
@@ -402,6 +426,7 @@ export default function Home() {
       });
     } finally {
       setLoading(false);
+      await loadRelationshipState();
     }
   }
 
@@ -416,11 +441,18 @@ export default function Home() {
     <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
       <div className="w-full max-w-2xl flex flex-col flex-1 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
         <header className="px-4 py-3 border-b border-zinc-800 font-semibold flex items-center justify-between gap-2">
-          <span>Laura</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span>Laura</span>
+            {relationship && (
+              <span className="text-[11px] font-normal text-zinc-400 bg-zinc-950 border border-zinc-800 px-2 py-0.5 rounded-full truncate">
+                {relationship.closeness}/100 · {relationship.mood}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleReset}
-            className="text-xs text-zinc-400 hover:text-zinc-200"
+            className="text-xs text-zinc-400 hover:text-zinc-200 shrink-0"
           >
             Reset chat
           </button>

@@ -1,5 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
 import { pool } from "@/lib/db";
+import {
+  getRelationshipState,
+  buildRelationshipContext,
+  updateRelationshipAfterTurn,
+} from "@/lib/relationship";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const BUCKET = "chat-images";
@@ -128,9 +133,11 @@ export async function POST(req: Request) {
       }
     );
 
+    const relState = await getRelationshipState();
     const userContext = await getUserMemoryContext();
     const timeContext = buildTimeContext(lastUserMessageCreatedAt);
-    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}`;
+    const relationshipContext = buildRelationshipContext(relState);
+    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}`;
 
     const stream = await ai.models.generateContentStream({
       model: "gemini-3.5-flash-lite",
@@ -159,6 +166,11 @@ export async function POST(req: Request) {
               "insert into messages (session_id, role, content) values ($1, 'assistant', $2)",
               [sessionId, fullReply]
             );
+            await updateRelationshipAfterTurn({
+              userText: cleanMessage,
+              hasImage: Boolean(parsedImage),
+              lastInteractionAt: relState.lastInteractionAt,
+            });
           }
 
           controller.close();
