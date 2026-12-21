@@ -86,6 +86,7 @@ export async function POST(req: Request) {
        limit 1`,
       [sessionId]
     );
+
     const lastUserMessageCreatedAt: Date | string | null =
       prevUserRes.rows[0]?.created_at ?? null;
 
@@ -97,8 +98,8 @@ export async function POST(req: Request) {
     const userMessageId = insertedUser.rows[0]?.id;
 
     const historyRes = await pool.query(
-      `select role, content from (
-         select id, role, content from messages
+      `select role, content, image_url from (
+         select id, role, content, image_url from messages
          where session_id = $1
          order by id desc
          limit 20
@@ -107,14 +108,19 @@ export async function POST(req: Request) {
     );
 
     const contents = historyRes.rows.map(
-      (m: { role: string; content: string }, idx: number) => {
+      (m: { role: string; content: string; image_url: string | null }, idx: number) => {
         const isLastUser =
           idx === historyRes.rows.length - 1 && m.role === "user";
 
         if (!isLastUser || !parsedImage) {
+          const historyText =
+            m.role === "user" && m.image_url
+              ? `${m.content}\n[Catatan: user melampirkan foto pada pesan ini]`
+              : m.content;
+
           return {
             role: m.role === "assistant" ? "model" : "user",
-            parts: [{ text: m.content }],
+            parts: [{ text: historyText }],
           };
         }
 
