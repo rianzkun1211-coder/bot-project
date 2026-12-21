@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/proactive-message",
+      "schedule": "0 0 * * *"
+    }
+  ]
+}

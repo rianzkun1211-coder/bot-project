@@ -9,8 +9,10 @@ type Message = {
   content: string;
   imageUrl?: string;
   createdAt?: string;
+  isProactive?: boolean;
   failed?: boolean;
 };
+
 
 function formatTimeWib(iso?: string) {
   if (!iso) return "";
@@ -111,6 +113,47 @@ export default function Home() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    async function syncMessages() {
+      if (loading || editingIndex !== null) return;
+      try {
+        const res = await fetch("/api/sessions");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data.messages)) return;
+
+        setMessages((prev) => {
+          const prevLastId = prev[prev.length - 1]?.id;
+          const nextLastId = data.messages[data.messages.length - 1]?.id;
+          if (prev.length === data.messages.length && prevLastId === nextLastId) {
+            return prev;
+          }
+          return data.messages;
+        });
+      } catch {
+        // Abaikan error sync latar belakang
+      }
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncMessages();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    const timer = window.setInterval(() => {
+      void syncMessages();
+    }, 60_000);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(timer);
+    };
+  }, [sessionId, loading, editingIndex]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -486,78 +529,18 @@ export default function Home() {
         .filter(({ msg }) => msg.content.toLowerCase().includes(normalizedQuery))
     : messages.map((msg, originalIndex) => ({ msg, originalIndex }));
 
-  {(() => {
-    let prevDateKey: string | null = null;
-
-    return visibleMessages.map(({ msg, originalIndex }) => {
-      const dateKey = msg.createdAt ? getWibDateKey(msg.createdAt) : null;
-      const showDivider = Boolean(dateKey && dateKey !== prevDateKey);
-      if (dateKey) prevDateKey = dateKey;
-
-      return (
-        <div key={msg.id ?? originalIndex} className="space-y-2">
-          {showDivider && msg.createdAt && (
-            <div className="flex justify-center my-2">
-              <span className="text-[11px] text-zinc-400 bg-zinc-950/90 border border-zinc-800 px-3 py-0.5 rounded-full">
-                {formatDayDivider(msg.createdAt)}
-              </span>
-            </div>
-          )}
-
-          <div
-            className={`flex ${
-              msg.role === "user" ? "justify-end" : "justify-start"
-            }`}
-          >
-            <div
-              className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
-                msg.role === "user"
-                  ? "bg-blue-600 text-white"
-                  : "bg-zinc-800 text-zinc-100"
-              }`}
-            >
-              {/* ... isi gambar, edit, konten, dan retry tetap sama ... */}
-
-              <div className="mt-1 flex items-center justify-end gap-2">
-                {msg.createdAt && (
-                  <span className="text-[10px] opacity-70 tabular-nums">
-                    {formatTimeWib(msg.createdAt)}
-                  </span>
-                )}
-
-                {msg.role === "assistant" && msg.content && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(msg.content, originalIndex)}
-                    className="text-[11px] text-zinc-400 hover:text-zinc-100"
-                  >
-                    {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
-                  </button>
-                )}
-
-                {!loading && editingIndex !== originalIndex && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenMenuIndex((prev) =>
-                        prev === originalIndex ? null : originalIndex
-                      )
-                    }
-                    aria-label="Opsi pesan"
-                    className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
-                  >
-                    ⋮
-                  </button>
-                )}
-              </div>
-
-              {/* ... menu dropdown tetap sama ... */}
-            </div>
-          </div>
-        </div>
-      );
-    });
-  })()}
+  const visibleItems: Array<{
+    msg: Message;
+    originalIndex: number;
+    showDivider: boolean;
+  }> = [];
+  let prevDateKey: string | null = null;
+  for (const item of visibleMessages) {
+    const dateKey = item.msg.createdAt ? getWibDateKey(item.msg.createdAt) : null;
+    const showDivider = Boolean(dateKey && dateKey !== prevDateKey);
+    if (dateKey) prevDateKey = dateKey;
+    visibleItems.push({ ...item, showDivider });
+  }
 
   return (
     <main className="h-dvh overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
@@ -610,135 +593,160 @@ export default function Home() {
             </p>
           )}
 
-          {visibleMessages.map(({ msg, originalIndex }) => (
+          {visibleItems.map(({ msg, originalIndex, showDivider }) => (
+            <div key={msg.id ?? originalIndex} className="space-y-2">
+          {showDivider && msg.createdAt && (
+            <div className="flex justify-center my-2">
+              <span className="text-[11px] text-zinc-400 bg-zinc-950/90 border border-zinc-800 px-3 py-0.5 rounded-full">
+                {formatDayDivider(msg.createdAt)}
+              </span>
+            </div>
+          )}
+
+          <div
+            className={`flex ${
+              msg.role === "user" ? "justify-end" : "justify-start"
+            }`}
+          >
             <div
-              key={msg.id ?? originalIndex}
-              className={`flex ${
-                msg.role === "user" ? "justify-end" : "justify-start"
+              className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
+                msg.role === "user"
+                  ? "bg-blue-600 text-white"
+                  : "bg-zinc-800 text-zinc-100"
               }`}
             >
-              <div
-                className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
-                  msg.role === "user"
-                    ? "bg-blue-600 text-white"
-                    : "bg-zinc-800 text-zinc-100"
-                }`}
-              >
-                {msg.imageUrl && (
-                  <img
-                    src={msg.imageUrl}
-                    alt="Lampiran"
-                    className="mb-2 max-h-60 rounded-lg object-cover"
+              {msg.role === "assistant" && msg.isProactive && (
+                <div className="mb-1">
+                  <span className="inline-block text-[10px] uppercase tracking-wide text-amber-300/90 bg-amber-500/10 border border-amber-400/25 px-1.5 py-0.5 rounded-full">
+                    Proaktif
+                  </span>
+                </div>
+              )}
+
+              {msg.imageUrl && (
+                <img
+                  src={msg.imageUrl}
+                  alt="Lampiran"
+                  className="mb-2 max-h-60 rounded-lg object-cover"
+                />
+              )}
+
+              {editingIndex === originalIndex ? (
+                <div className="space-y-2 min-w-[220px]">
+                  <textarea
+                    value={editingText}
+                    onChange={(e) => setEditingText(e.target.value)}
+                    rows={3}
+                    enterKeyHint="enter"
+                    className="w-full bg-blue-950/60 border border-blue-300/40 rounded-lg p-2 text-sm text-white focus:outline-none resize-none"
                   />
-                )}
-
-                {editingIndex === originalIndex ? (
-                  <div className="space-y-2 min-w-[220px]">
-                    <textarea
-                      value={editingText}
-                      onChange={(e) => setEditingText(e.target.value)}
-                      rows={3}
-                      enterKeyHint="enter"
-                      className="w-full bg-blue-950/60 border border-blue-300/40 rounded-lg p-2 text-sm text-white focus:outline-none resize-none"
-                    />
-                    <div className="flex justify-end gap-2 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setEditingIndex(null)}
-                        className="text-blue-100/80 hover:text-white"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => saveEditedMessage(originalIndex)}
-                        className="bg-white text-blue-700 font-medium px-2.5 py-1 rounded"
-                      >
-                        Simpan & Refresh
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    {msg.content ||
-                      (loading && originalIndex === messages.length - 1
-                        ? "..."
-                        : "")}
-                  </div>
-                )}
-
-                {msg.role === "assistant" && msg.failed && !loading && (
-                  <div className="mt-2 flex items-center gap-3 text-xs">
+                  <div className="flex justify-end gap-2 text-xs">
                     <button
                       type="button"
-                      onClick={() => handleRetryFailed(originalIndex)}
-                      className="text-amber-300 hover:text-amber-200 underline"
+                      onClick={() => setEditingIndex(null)}
+                      className="text-blue-100/80 hover:text-white"
                     >
-                      Coba lagi
+                      Batal
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteMessage(originalIndex)}
-                      className="text-zinc-400 hover:text-zinc-200"
+                      onClick={() => saveEditedMessage(originalIndex)}
+                      className="bg-white text-blue-700 font-medium px-2.5 py-1 rounded"
                     >
-                      Hapus error
+                      Simpan & Refresh
                     </button>
                   </div>
+                </div>
+              ) : (
+                <div>
+                  {msg.content ||
+                    (loading && originalIndex === messages.length - 1
+                      ? "..."
+                      : "")}
+                </div>
+              )}
+
+              {msg.role === "assistant" && msg.failed && !loading && (
+                <div className="mt-2 flex items-center gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleRetryFailed(originalIndex)}
+                    className="text-amber-300 hover:text-amber-200 underline"
+                  >
+                    Coba lagi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMessage(originalIndex)}
+                    className="text-zinc-400 hover:text-zinc-200"
+                  >
+                    Hapus error
+                  </button>
+                </div>
+              )}
+
+              <div className="mt-1 flex items-center justify-end gap-2">
+                {msg.createdAt && (
+                  <span className="text-[10px] opacity-70 tabular-nums">
+                    {formatTimeWib(msg.createdAt)}
+                  </span>
                 )}
 
-                <div className="mt-1 flex items-center justify-end gap-2">
-                  {msg.role === "assistant" && msg.content && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(msg.content, originalIndex)}
-                      className="text-[11px] text-zinc-400 hover:text-zinc-100"
-                    >
-                      {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
-                    </button>
-                  )}
+                {msg.role === "assistant" && msg.content && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(msg.content, originalIndex)}
+                    className="text-[11px] text-zinc-400 hover:text-zinc-100"
+                  >
+                    {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
+                  </button>
+                )}
 
-                  {!loading && editingIndex !== originalIndex && (
+                {!loading && editingIndex !== originalIndex && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenMenuIndex((prev) =>
+                        prev === originalIndex ? null : originalIndex
+                      )
+                    }
+                    aria-label="Opsi pesan"
+                    className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
+                  >
+                    ⋮
+                  </button>
+                )}
+              </div>
+
+              {openMenuIndex === originalIndex && (
+                <div
+                  className={`absolute z-20 mt-1 w-32 rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-lg py-1 text-xs ${
+                    msg.role === "user" ? "right-2" : "left-2"
+                  }`}
+                >
+                  {msg.role === "user" && (
                     <button
                       type="button"
                       onClick={() =>
-                        setOpenMenuIndex((prev) =>
-                          prev === originalIndex ? null : originalIndex
-                        )
+                        startEditMessage(originalIndex, msg.content)
                       }
-                      aria-label="Opsi pesan"
-                      className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
+                      className="w-full text-left px-3 py-1.5 hover:bg-zinc-800"
                     >
-                      ⋮
+                      Edit pesan
                     </button>
                   )}
-                </div>
-
-                {openMenuIndex === originalIndex && (
-                  <div
-                    className={`absolute z-20 mt-1 w-32 rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-lg py-1 text-xs ${
-                      msg.role === "user" ? "right-2" : "left-2"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMessage(originalIndex)}
+                    className="w-full text-left px-3 py-1.5 text-red-400 hover:bg-zinc-800"
                   >
-                    {msg.role === "user" && (
-                      <button
-                        type="button"
-                        onClick={() => startEditMessage(originalIndex, msg.content)}
-                        className="w-full text-left px-3 py-1.5 hover:bg-zinc-800"
-                      >
-                        Edit pesan
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMessage(originalIndex)}
-                      className="w-full text-left px-3 py-1.5 text-red-400 hover:bg-zinc-800"
-                    >
-                      Hapus pesan
-                    </button>
-                  </div>
-                )}
-              </div>
+                    Hapus pesan
+                  </button>
+                </div>
+              )}
             </div>
+          </div>
+        </div>
           ))}
           <div ref={bottomRef} />
         </div>
