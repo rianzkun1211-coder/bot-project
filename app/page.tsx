@@ -84,6 +84,16 @@ export default function Home() {
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }
 
+  const [isDesktopInput, setIsDesktopInput] = useState(true);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const update = () => setIsDesktopInput(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
   async function compressImageFile(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -662,14 +672,19 @@ export default function Home() {
           <textarea
             ref={textareaRef}
             rows={1}
-            enterKeyHint="enter"
+            enterKeyHint={isDesktopInput ? "enter" : "send"}
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
               resizeTextarea();
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (
+                isDesktopInput &&
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault();
                 if (!loading && sessionId && (input.trim() || pendingImage)) {
                   e.currentTarget.form?.requestSubmit();
