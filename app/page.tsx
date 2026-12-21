@@ -8,8 +8,18 @@ type Message = {
   role: "user" | "assistant";
   content: string;
   imageUrl?: string;
+  createdAt?: string;
   failed?: boolean;
 };
+
+function formatTimeWib(iso?: string) {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
 
 type RelationshipBadge = {
   closeness: number;
@@ -48,6 +58,35 @@ export default function Home() {
     } catch {
       // Abaikan kalau gagal
     }
+  }
+
+  // Logika untuk waktu
+  const WIB_TZ = "Asia/Jakarta";
+
+  function getWibDateKey(iso: string) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: WIB_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(iso));
+  }
+
+  function formatDayDivider(iso: string, now = new Date()) {
+    const targetKey = getWibDateKey(iso);
+    const todayKey = getWibDateKey(now.toISOString());
+    const yesterday = new Date(now.getTime() - 86_400_000);
+    const yesterdayKey = getWibDateKey(yesterday.toISOString());
+
+    if (targetKey === todayKey) return "Hari ini";
+    if (targetKey === yesterdayKey) return "Kemarin";
+
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: WIB_TZ,
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(iso));
   }
 
   useEffect(() => {
@@ -446,6 +485,79 @@ export default function Home() {
         .map((msg, originalIndex) => ({ msg, originalIndex }))
         .filter(({ msg }) => msg.content.toLowerCase().includes(normalizedQuery))
     : messages.map((msg, originalIndex) => ({ msg, originalIndex }));
+
+  {(() => {
+    let prevDateKey: string | null = null;
+
+    return visibleMessages.map(({ msg, originalIndex }) => {
+      const dateKey = msg.createdAt ? getWibDateKey(msg.createdAt) : null;
+      const showDivider = Boolean(dateKey && dateKey !== prevDateKey);
+      if (dateKey) prevDateKey = dateKey;
+
+      return (
+        <div key={msg.id ?? originalIndex} className="space-y-2">
+          {showDivider && msg.createdAt && (
+            <div className="flex justify-center my-2">
+              <span className="text-[11px] text-zinc-400 bg-zinc-950/90 border border-zinc-800 px-3 py-0.5 rounded-full">
+                {formatDayDivider(msg.createdAt)}
+              </span>
+            </div>
+          )}
+
+          <div
+            className={`flex ${
+              msg.role === "user" ? "justify-end" : "justify-start"
+            }`}
+          >
+            <div
+              className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
+                msg.role === "user"
+                  ? "bg-blue-600 text-white"
+                  : "bg-zinc-800 text-zinc-100"
+              }`}
+            >
+              {/* ... isi gambar, edit, konten, dan retry tetap sama ... */}
+
+              <div className="mt-1 flex items-center justify-end gap-2">
+                {msg.createdAt && (
+                  <span className="text-[10px] opacity-70 tabular-nums">
+                    {formatTimeWib(msg.createdAt)}
+                  </span>
+                )}
+
+                {msg.role === "assistant" && msg.content && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(msg.content, originalIndex)}
+                    className="text-[11px] text-zinc-400 hover:text-zinc-100"
+                  >
+                    {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
+                  </button>
+                )}
+
+                {!loading && editingIndex !== originalIndex && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenMenuIndex((prev) =>
+                        prev === originalIndex ? null : originalIndex
+                      )
+                    }
+                    aria-label="Opsi pesan"
+                    className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
+                  >
+                    ⋮
+                  </button>
+                )}
+              </div>
+
+              {/* ... menu dropdown tetap sama ... */}
+            </div>
+          </div>
+        </div>
+      );
+    });
+  })()}
 
   return (
     <main className="h-dvh overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">

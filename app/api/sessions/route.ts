@@ -17,13 +17,20 @@ export async function GET() {
     }
 
     const messagesRes = await pool.query(
-      "select id, role, content from messages where session_id = $1 order by id asc",
+      "select id, role, content, created_at from messages where session_id = $1 order by id asc",
       [session.id]
     );
 
+    const messages = messagesRes.rows.map((row) => ({
+      id: row.id,
+      role: row.role,
+      content: row.content,
+      createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+    }));
+
     return NextResponse.json({
       sessionId: session.id,
-      messages: messagesRes.rows,
+      messages,
     });
   } catch (error) {
     console.error("Sessions GET error:", error);
