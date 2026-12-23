@@ -74,9 +74,12 @@ export async function GET(req: Request) {
       return NextResponse.json({ skipped: "condition_not_met", hoursSinceUser });
     }
 
-    const triggerLabel = isMorningWindow
-      ? "Sapaan pagi singkat ala tsundere (nggak usah lebay, tetap gengsi tapi peduli)."
-      : `Celetukan singkat karena user sudah menghilang sekitar ${Math.floor(hoursSinceUser)} jam.`;
+    const triggerType = isIdlePing ? "idle" : "morning";
+
+    const triggerLabel =
+      triggerType === "idle"
+        ? `Celetukan singkat karena user sudah menghilang sekitar ${Math.floor(hoursSinceUser)} jam.`
+        : "Sapaan pagi singkat ala tsundere (nggak usah lebay, tetap gengsi tapi peduli).";
 
     const memRes = await pool.query(
       "select category, content from user_memories order by category, key"
@@ -115,7 +118,7 @@ ${buildRelationshipContext(rel)}${memText}`;
        where id = 'default'`,
     );
 
-    return NextResponse.json({ ok: true, trigger: isMorningWindow ? "morning" : "idle" });
+    return NextResponse.json({ ok: true, trigger: triggerType });
   } catch (err) {
     console.error("Proactive cron error:", err);
     return NextResponse.json({ error: "Cron failed" }, { status: 500 });
