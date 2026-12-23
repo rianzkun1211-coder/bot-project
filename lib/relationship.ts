@@ -53,6 +53,18 @@ export function buildRelationshipContext(state: RelationshipState): string {
 `;
 }
 
+export function computeAutoMood(hoursSinceUser: number, hourWib: number): string {
+  if (hourWib >= 0 && hourWib < 5) return "agak ngantuk dan heran kenapa kamu masih melek";
+  if (hoursSinceUser >= 24) return "sedikit jutek dan gengsi karena lama nggak ada kabar";
+  if (hoursSinceUser >= 12) return "agak penasaran tapi tetap jaga jarak santai";
+  if (hourWib >= 21) return "lebih rileks dan sedikit lembut";
+  return "netral, santai, tetap sedikit gengsi";
+}
+
+export function buildMoodContext(mood: string): string {
+  return `[Suasana Hati Saat Ini]\n- Mood Laura sekarang: ${mood}. Biarkan ini memengaruhi nada bicaramu secara tipis saja, jangan disebutkan secara eksplisit.`;
+}
+
 export async function updateRelationshipAfterTurn(params: {
   userText: string;
   hasImage: boolean;

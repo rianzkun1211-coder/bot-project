@@ -115,10 +115,29 @@ export async function GET(req: Request) {
       extraContext: `${relationshipContext}${userContext}\n${timeContext}`,
     });
 
+    const recentRes = await pool.query(
+      `select role, content from (
+         select id, role, content from messages
+         where session_id = $1
+         order by id desc
+         limit 6
+       ) sub order by id asc`,
+      [sessionId]
+    );
+
+    const recentTranscript = recentRes.rows
+      .map(
+        (m: { role: string; content: string }) =>
+          `${m.role === "user" ? "User" : "Laura"}: ${m.content.slice(0, 180)}`
+      )
+      .join("\n");
+
     const prompt = [
       "Kirim 1 pesan chat pembuka yang natural dan singkat (1-2 kalimat saja, maksimal 3 kalimat kalau perlu).",
       "Jika jam saat ini sudah malam (20:00-22:59 WIB), sesuaikan nada biar lebih santai/mengantuk.",
+      "Jika relevan, selipkan follow-up tipis dari obrolan terakhir di bawah (jangan dipaksakan kalau cuma sapaan).",
       `Konteks: ${triggerLabel}`,
+      recentTranscript ? `\nCuplikan obrolan terakhir:\n${recentTranscript}` : "",
     ].join("\n");
 
     const aiRes = await ai.models.generateContent({
