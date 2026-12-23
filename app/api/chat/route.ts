@@ -7,6 +7,7 @@ import {
 } from "@/lib/relationship";
 import { SYSTEM_PROMPT } from "@/lib/prompts/laura";
 import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
+import { extractAndSaveUserMemories } from "@/lib/memory-extractor";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const BUCKET = "chat-images";
@@ -193,6 +194,11 @@ export async function POST(req: Request) {
               lastInteractionAt: relState.lastInteractionAt,
             });
           }
+
+          void extractAndSaveUserMemories({
+            userText: cleanMessage,
+            assistantReply: fullReply,
+          });
 
           controller.close();
         } catch (err) {
