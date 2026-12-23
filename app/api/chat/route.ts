@@ -97,6 +97,32 @@ export async function POST(req: Request) {
     );
     const userMessageId = insertedUser.rows[0]?.id;
 
+    const lower = message.toLowerCase();
+
+    const pauseTriggers: { words: string[]; hours: number }[] = [
+      { words: ["selamat tidur"], hours: 8 },
+      { words: ["lagi di jalan", "lagi otw", "lagi sibuk"], hours: 3 },
+    ];
+
+    const resumeWords = ["aku kembali"];
+
+    if (resumeWords.some((w) => lower.includes(w))) {
+      await pool.query(
+        `update relationship_state set proactive_paused_until = null where id = 'default'`
+      );
+    } else {
+      const matched = pauseTriggers.find((t) => t.words.some((w) => lower.includes(w)));
+      if (matched) {
+        await pool.query(
+          `update relationship_state
+           set proactive_paused_until = now() + ($1 || ' hours')::interval
+           where id = 'default'`,
+          [matched.hours]
+        );
+      }
+    }
+
+
     const historyRes = await pool.query(
       `select role, content, image_url from (
          select id, role, content, image_url from messages

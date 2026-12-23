@@ -54,11 +54,24 @@ export async function GET(req: Request) {
 
     const rel = await getRelationshipState();
     const stateRes = await pool.query(
-      "select last_proactive_at from relationship_state where id = 'default' limit 1"
+      "select last_proactive_at, proactive_paused_until from relationship_state where id = 'default' limit 1"
     );
     const lastProactiveAt = stateRes.rows[0]?.last_proactive_at
       ? new Date(stateRes.rows[0].last_proactive_at)
       : null;
+    const pausedUntil = stateRes.rows[0]?.proactive_paused_until
+      ? new Date(stateRes.rows[0].proactive_paused_until)
+      : null;
+
+    // Hormati trigger-word "sibuk / jangan ganggu" dari user
+    if (pausedUntil && Date.now() < pausedUntil.getTime()) {
+      return NextResponse.json({ skipped: "paused_by_user", pausedUntil });
+    }
+
+    // Cooldown normal 2 jam antar auto-message
+    if (lastProactiveAt && Date.now() - lastProactiveAt.getTime() < 2 * 3600e3) {
+      return NextResponse.json({ skipped: "cooldown" });
+    }
 
     // Cooldown minimal 18 jam antar auto-message
     if (lastProactiveAt && Date.now() - lastProactiveAt.getTime() < 18 * 3600e3) {
