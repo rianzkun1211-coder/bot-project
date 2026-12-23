@@ -5,6 +5,8 @@ import {
   getRelationshipState,
   buildRelationshipContext,
 } from "@/lib/relationship";
+import { buildLauraPrompt } from "@/lib/prompts/laura";
+import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -68,11 +70,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ skipped: "paused_by_user", pausedUntil });
     }
 
-    // Cooldown normal 2 jam antar auto-message
-    if (lastProactiveAt && Date.now() - lastProactiveAt.getTime() < 2 * 3600e3) {
-      return NextResponse.json({ skipped: "cooldown" });
-    }
-
     // Cooldown minimal 18 jam antar auto-message
     if (lastProactiveAt && Date.now() - lastProactiveAt.getTime() < 18 * 3600e3) {
       return NextResponse.json({ skipped: "cooldown" });
@@ -106,36 +103,31 @@ export async function GET(req: Request) {
       triggerType = "short_idle";
       triggerLabel = `Baru sekitar ${roundedHours} jam nggak ada chat (bukan menghilang lama, JANGAN ngomel kayak ditinggal seharian). Kirim celetukan santai/gabut aja, misalnya nanya lagi ngapain atau komen singkat.`;
     }
-    const memRes = await pool.query(
-      "select category, content from user_memories order by category, key"
-    );
-    const memText =
-      memRes.rows.length > 0
-      ? `\nFakta user:\n${memRes.rows
-                          .map(
-                            (r: { category: string; content: string }) =>
-                              `- [${r.category}] ${r.content}`
-                          )
-                          .join("\n")}`
-      : "";
 
-    const prompt = `Kamu Laura (teman masa kecil perempuan tsundere, pakai aku/kamu, tanpa narasi *aksi* seperti *menghela napas* atau *tersenyum*).
-    Kirim 1 pesan chat pembuka yang natural dan singkat (1-2 kalimat saja, maksimal 3 kalimat kalau perlu).
+    const includeLore =
+      triggerType === "medium_idle" || triggerType === "long_idle";
+    const userContext = await getUserMemoryContext(20);
+    const timeContext = buildTimeContext(rel.lastInteractionAt);
+    const relationshipContext = buildRelationshipContext(rel);
 
-    Aturan gaya bahasa:
-    - Jangan lebay, jangan terlalu formal, terasa seperti chat asli dari teman dekat.
-    - Jangan mengulang-ulang kalimat "bukan berarti aku peduli/khawatir ya" secara klise; tunjukkan sifat tsundere lewat nada yang sedikit jutek/gengsi tapi isinya perhatian.
-    - Jika jam saat ini sudah malam (20:00–22:59 WIB), sesuaikan nada biar lebih santai/mengantuk.
+    const systemInstruction = buildLauraPrompt({
+      includeLore,
+      extraContext: `${relationshipContext}${userContext}\n${timeContext}`,
+    });
 
-    Waktu sekarang: ${wib.hour}:${String(wib.minute).padStart(2, "0")} WIB.
-    Konteks: ${triggerLabel}
-    ${buildRelationshipContext(rel)}${memText}`;
-
+    const prompt = [
+      "Kirim 1 pesan chat pembuka yang natural dan singkat (1-2 kalimat saja, maksimal 3 kalimat kalau perlu).",
+      "Jika jam saat ini sudah malam (20:00-22:59 WIB), sesuaikan nada biar lebih santai/mengantuk.",
+      `Konteks: ${triggerLabel}`,
+    ].join("\n");
 
     const aiRes = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
       contents: prompt,
-      config: { temperature: 0.9 },
+      config: {
+        systemInstruction,
+        temperature: 0.9,
+      },
     });
 
     const text = aiRes.text?.trim();
@@ -152,7 +144,7 @@ export async function GET(req: Request) {
     await pool.query(
       `update relationship_state
        set last_proactive_at = now(), updated_at = now()
-       where id = 'default'`,
+       where id = 'default'`
     );
 
     return NextResponse.json({ ok: true, trigger: triggerType });
