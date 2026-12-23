@@ -87,26 +87,50 @@ export async function GET(req: Request) {
       return NextResponse.json({ skipped: "condition_not_met", hoursSinceUser });
     }
 
-    const triggerType = isIdlePing ? "idle" : "morning";
+    const roundedHours = Math.floor(hoursSinceUser);
 
-    const triggerLabel =
-      triggerType === "idle"
-        ? `Celetukan singkat karena user sudah menghilang sekitar ${Math.floor(hoursSinceUser)} jam.`
-        : "Sapaan pagi singkat ala tsundere (nggak usah lebay, tetap gengsi tapi peduli).";
+    let triggerType: "morning" | "short_idle" | "medium_idle" | "long_idle";
+    let triggerLabel: string;
 
+    if (isIdlePing && hoursSinceUser >= 24) {
+      triggerType = "long_idle";
+      triggerLabel = `User sudah menghilang sekitar ${roundedHours} jam (lebih dari sehari). Kirim celetukan tsundere yang agak nyindir atau ngomel kecil karena lama nggak ada kabar, tapi tetap tersirat khawatir/peduli dan gengsi mengakuinya.`;
+    } else if (isMorningWindow && hoursSinceUser < 12) {
+      triggerType = "morning";
+      triggerLabel =
+        "Sapaan pagi singkat ala tsundere. Nggak usah lebay atau terlalu manis—cukup nyapa, nanya udah bangun/siap beraktivitas belum, tetap ada sedikit gengsi tapi peduli.";
+    } else if (hoursSinceUser >= 6) {
+      triggerType = "medium_idle";
+      triggerLabel = `Sudah sekitar ${roundedHours} jam nggak ngobrol. Kirim pesan singkat yang kesannya sekadar ngecek atau iseng nyapa, padahal sebenarnya agak kangen/nyariin.`;
+    } else {
+      triggerType = "short_idle";
+      triggerLabel = `Baru sekitar ${roundedHours} jam nggak ada chat (bukan menghilang lama, JANGAN ngomel kayak ditinggal seharian). Kirim celetukan santai/gabut aja, misalnya nanya lagi ngapain atau komen singkat.`;
+    }
     const memRes = await pool.query(
       "select category, content from user_memories order by category, key"
     );
     const memText =
       memRes.rows.length > 0
-        ? `\nFakta user:\n${memRes.rows
-            .map((r: { category: string; content: string }) => `- [${r.category}] ${r.content}`)
-            .join("\n")}`
-        : "";
+      ? `\nFakta user:\n${memRes.rows
+                          .map(
+                            (r: { category: string; content: string }) =>
+                              `- [${r.category}] ${r.content}`
+                          )
+                          .join("\n")}`
+      : "";
 
-    const prompt = `Kamu Laura (teman perempuan tsundere, pakai aku/kamu, tanpa narasi *aksi*). Kirim 1 pesan pembuka singkat (1-3 kalimat) untuk chat.
-Konteks: ${triggerLabel}
-${buildRelationshipContext(rel)}${memText}`;
+    const prompt = `Kamu Laura (teman masa kecil perempuan tsundere, pakai aku/kamu, tanpa narasi *aksi* seperti *menghela napas* atau *tersenyum*).
+    Kirim 1 pesan chat pembuka yang natural dan singkat (1-2 kalimat saja, maksimal 3 kalimat kalau perlu).
+
+    Aturan gaya bahasa:
+    - Jangan lebay, jangan terlalu formal, terasa seperti chat asli dari teman dekat.
+    - Jangan mengulang-ulang kalimat "bukan berarti aku peduli/khawatir ya" secara klise; tunjukkan sifat tsundere lewat nada yang sedikit jutek/gengsi tapi isinya perhatian.
+    - Jika jam saat ini sudah malam (20:00–22:59 WIB), sesuaikan nada biar lebih santai/mengantuk.
+
+    Waktu sekarang: ${wib.hour}:${String(wib.minute).padStart(2, "0")} WIB.
+    Konteks: ${triggerLabel}
+    ${buildRelationshipContext(rel)}${memText}`;
+
 
     const aiRes = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
