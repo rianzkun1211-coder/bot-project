@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { SessionSidebar } from "./SessionSidebar";
 import { InspectorPanel } from "./InspectorPanel";
@@ -22,6 +22,18 @@ export function ChatShell({
 }: ChatShellProps) {
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!leftDrawerOpen && !rightDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLeftDrawerOpen(false);
+        setRightDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [leftDrawerOpen, rightDrawerOpen]);
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-zinc-950 text-zinc-100">

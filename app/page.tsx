@@ -336,7 +336,8 @@ export default function Home() {
           body: JSON.stringify({ sessionId, imageData: imageToSend }),
         });
         if (!uploadRes.ok) {
-          throw new Error("Gagal mengunggah foto.");
+          const errData = await uploadRes.json().catch(() => null);
+          throw new Error(errData?.error || "UPLOAD_FAILED");
         }
         uploaded = await uploadRes.json();
 
@@ -375,14 +376,22 @@ export default function Home() {
           });
         }
       );
-    } catch {
+    } catch (err) {
+      const isUploadError =
+        err instanceof Error &&
+        (err.message === "UPLOAD_FAILED" ||
+         err.message.toLowerCase().includes("unggah") ||
+         err.message.toLowerCase().includes("upload"));
+
       setMessages((prev) => {
         const next = [...prev];
         const lastIdx = next.length - 1;
         if (lastIdx >= 0 && next[lastIdx].role === "assistant") {
           next[lastIdx] = {
             ...next[lastIdx],
-            content: "Error: gagal terhubung ke server AI.",
+            content: isUploadError
+              ? "Error: gagal mengunggah foto, coba lagi."
+              : "Error: gagal terhubung ke server AI.",
             failed: true,
           };
         }
@@ -393,7 +402,7 @@ export default function Home() {
       await loadRelationshipState();
     }
   }
-
+  
   async function handleRetryFailed(assistantIndex: number) {
     if (loading || !sessionId) return;
     const prevUser = messages[assistantIndex - 1];
