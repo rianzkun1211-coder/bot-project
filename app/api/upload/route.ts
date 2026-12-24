@@ -84,14 +84,19 @@ export async function POST(req: Request) {
       }
     );
 
-    const signData = await signRes.json();
-    const signedUrl = signData?.signedURL
-      ? `${cfg.url}/storage/v1${signData.signedURL}`
-      : null;
+    let signedUrl: string | null = null;
+    if (signRes.ok) {
+      const signData = await signRes.json().catch(() => null);
+      if (signData?.signedURL) {
+        signedUrl = signData.signedURL.startsWith("http")
+          ? signData.signedURL
+          : `${cfg.url}/storage/v1${signData.signedURL}`;
+      }
+    }
 
     return NextResponse.json({ storagePath, signedUrl });
   } catch (error) {
     console.error("Upload API error:", error);
     return NextResponse.json({ error: "Terjadi kesalahan saat upload." }, { status: 500 });
   }
-}
+  }

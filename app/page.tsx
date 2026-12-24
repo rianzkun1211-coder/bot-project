@@ -20,6 +20,7 @@ function formatTimeWib(iso?: string) {
     timeZone: "Asia/Jakarta",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   }).format(new Date(iso));
 }
 
@@ -126,9 +127,13 @@ export default function Home() {
         if (!Array.isArray(data.messages)) return;
 
         setMessages((prev) => {
-          const prevLastId = prev[prev.length - 1]?.id;
-          const nextLastId = data.messages[data.messages.length - 1]?.id;
-          if (prev.length === data.messages.length && prevLastId === nextLastId) {
+          const prevLast = prev[prev.length - 1];
+          const nextLast = data.messages[data.messages.length - 1];
+          const sameLengthAndId =
+            prev.length === data.messages.length && prevLast?.id === nextLast?.id;
+          const timestampChanged = Boolean(nextLast?.createdAt && !prevLast?.createdAt);
+
+          if (sameLengthAndId && !timestampChanged) {
             return prev;
           }
           return data.messages;
@@ -299,6 +304,7 @@ export default function Home() {
     const cleanText = input.trim();
     const imageToSend = pendingImage;
     const userBubbleIndex = messages.length;
+    const nowIso = new Date().toISOString();
 
     setMessages((prev) => [
       ...prev,
@@ -306,8 +312,9 @@ export default function Home() {
         role: "user",
         content: cleanText || "[Mengirim foto]",
         imageUrl: imageToSend ?? undefined,
+        createdAt: nowIso,
       },
-      { role: "assistant", content: "" },
+      { role: "assistant", content: "", createdAt: nowIso },
     ]);
 
     setInput("");
@@ -446,6 +453,7 @@ export default function Home() {
 
   async function saveEditedMessage(index: number) {
     const updatedText = editingText.trim();
+    const nowIso = new Date().toISOString();
     if (!updatedText || loading || !sessionId) return;
 
     const targetMsg = messages[index];
@@ -459,8 +467,8 @@ export default function Home() {
 
     setMessages((prev) => [
       ...prev.slice(0, index),
-      { ...targetMsg, content: updatedText },
-      { role: "assistant", content: "" },
+      { ...targetMsg, content: updatedText, createdAt: targetMsg?.createdAt ?? nowIso },
+      { role: "assistant", content: "", createdAt: nowIso },
     ]);
 
     try {
