@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, FormEvent, ChangeEvent } from "react";
 import "./globals.css";
+import { ChatShell } from "@/components/chat/ChatShell"
 
 type Message = {
   id?: string;
@@ -543,6 +544,7 @@ export default function Home() {
   }
 
   return (
+    <ChatShell>
     <main className="h-dvh overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
       <div className="w-full max-w-2xl flex flex-col flex-1 min-h-0 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
         <div className="shrink-0 relative z-20 bg-zinc-900 shadow-md">
@@ -824,5 +826,6 @@ export default function Home() {
         </form>
       </div>
     </main>
+    </ChatShell>
   );
 }

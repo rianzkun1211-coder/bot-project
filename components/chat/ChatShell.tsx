@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { SessionSidebar } from "./SessionSidebar";
-import { MessageList } from "./MessageList";
-import { ChatInput } from "./ChatInput";
 import { InspectorPanel } from "./InspectorPanel";
 
-export function ChatShell() {
+interface ChatShellProps {
+  children: ReactNode;
+}
+
+export function ChatShell({ children }: ChatShellProps) {
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
 
@@ -18,7 +20,7 @@ export function ChatShell() {
         <SessionSidebar />
       </aside>
 
-      {/* Mobile Left Drawer Overlay */}
+      {/* Mobile Left Drawer */}
       {leftDrawerOpen && (
       <div className="fixed inset-0 z-40 flex lg:hidden">
         <div
@@ -31,24 +33,13 @@ export function ChatShell() {
       </div>
     )}
 
-      {/* Main Chat Area */}
+      {/* Main Chat Area (memuat UI/logika lama di dalam Home) */}
       <main className="flex min-w-0 flex-1 flex-col">
         <ChatHeader
           onOpenSessions={() => setLeftDrawerOpen(true)}
           onOpenInspector={() => setRightDrawerOpen(true)}
-        />
-
-        <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
-            <MessageList />
-          </div>
-        </div>
-
-        <div className="border-t border-zinc-800 bg-zinc-950/90 backdrop-blur-md">
-          <div className="mx-auto w-full max-w-3xl px-3 py-2.5 sm:px-4">
-            <ChatInput />
-          </div>
-        </div>
+          />
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </main>
 
       {/* Desktop Right Inspector */}
@@ -56,18 +47,18 @@ export function ChatShell() {
         <InspectorPanel />
       </aside>
 
-      {/* Mobile/Tablet Right Drawer Overlay */}
+      {/* Mobile/Tablet Right Drawer */}
       {rightDrawerOpen && (
-        <div className="fixed inset-0 z-40 flex justify-end xl:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-            onClick={() => setRightDrawerOpen(false)}
+      <div className="fixed inset-0 z-40 flex justify-end xl:hidden">
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+          onClick={() => setRightDrawerOpen(false)}
           />
-          <aside className="relative z-50 flex w-80 max-w-[85vw] flex-col border-l border-zinc-800 bg-zinc-900">
-            <InspectorPanel onClose={() => setRightDrawerOpen(false)} />
-          </aside>
-        </div>
-      )}
+        <aside className="relative z-50 flex w-80 max-w-[85vw] flex-col border-l border-zinc-800 bg-zinc-900">
+          <InspectorPanel onClose={() => setRightDrawerOpen(false)} />
+        </aside>
+      </div>
+    )}
     </div>
   );
 }
