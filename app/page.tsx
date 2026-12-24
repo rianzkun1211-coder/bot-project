@@ -653,7 +653,7 @@ export default function Home() {
                       onClick={() => saveEditedMessage(originalIndex)}
                       className="bg-white text-blue-700 font-medium px-2.5 py-1 rounded"
                     >
-                      Simpan & Refresh
+                      Simpan {"&"} Refresh
                     </button>
                   </div>
                 </div>
