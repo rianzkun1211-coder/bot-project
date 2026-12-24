@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, FormEvent, ChangeEvent } from "react";
 import "./globals.css";
-import { ChatShell } from "@/components/chat/ChatShell"
+import { ChatShell } from "@/components/chat/ChatShell";
 
 type Message = {
   id?: string;
@@ -13,7 +13,6 @@ type Message = {
   isProactive?: boolean;
   failed?: boolean;
 };
-
 
 function formatTimeWib(iso?: string) {
   if (!iso) return "";
@@ -544,288 +543,275 @@ export default function Home() {
   }
 
   return (
-    <ChatShell>
-    <main className="h-dvh overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
-      <div className="w-full max-w-2xl flex flex-col flex-1 min-h-0 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
-        <div className="shrink-0 relative z-20 bg-zinc-900 shadow-md">
-          <header className="px-4 py-3 border-b border-zinc-800 font-semibold flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span>Laura</span>
-              {relationship && (
-                <span className="text-[11px] font-normal text-zinc-400 bg-zinc-950 border border-zinc-800 px-2 py-0.5 rounded-full truncate">
-                  {relationship.closeness}/100 · {relationship.mood}
-                </span>
+    <ChatShell
+      sessionId={sessionId}
+      relationship={relationship}
+      onReset={handleReset}
+      refreshKey={messages.length}
+    >
+      <div className="h-full overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
+        <div className="w-full max-w-2xl flex flex-col flex-1 min-h-0 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
+          <div className="shrink-0 relative z-20 bg-zinc-900 shadow-md">
+            <div className="px-3 py-2 border-b border-zinc-800 bg-zinc-950 flex items-center gap-2">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari kata kunci di riwayat..."
+                className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-blue-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="text-xs text-zinc-400 hover:text-zinc-200 px-1.5"
+                >
+                  Hapus
+                </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="text-xs text-zinc-400 hover:text-zinc-200 shrink-0"
-            >
-              Reset chat
-            </button>
-          </header>
+          </div>
 
-          <div className="px-3 py-2 border-b border-zinc-800 bg-zinc-950 flex items-center gap-2">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari kata kunci di riwayat..."
-              className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-blue-500"
-            />
-            {searchQuery && (
+          <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto relative z-0">
+            {visibleMessages.length === 0 && (
+              <p className="text-zinc-500 text-sm text-center mt-10">
+                {normalizedQuery
+                  ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
+                  : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."}
+              </p>
+            )}
+
+            {visibleItems.map(({ msg, originalIndex, showDivider }) => (
+              <div key={msg.id ?? originalIndex} className="space-y-2">
+                {showDivider && msg.createdAt && (
+                  <div className="flex justify-center my-2">
+                    <span className="text-[11px] text-zinc-400 bg-zinc-950/90 border border-zinc-800 px-3 py-0.5 rounded-full">
+                      {formatDayDivider(msg.createdAt)}
+                    </span>
+                  </div>
+                )}
+
+                <div
+                  className={`flex ${
+                    msg.role === "user" ? "justify-end" : "justify-start"
+                  }`}
+                >
+                  <div
+                    className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
+                      msg.role === "user"
+                        ? "bg-blue-600 text-white"
+                        : "bg-zinc-800 text-zinc-100"
+                    }`}
+                  >
+                    {msg.role === "assistant" && msg.isProactive && (
+                      <div className="mb-1">
+                        <span className="inline-block text-[10px] uppercase tracking-wide text-amber-300/90 bg-amber-500/10 border border-amber-400/25 px-1.5 py-0.5 rounded-full">
+                          Proaktif
+                        </span>
+                      </div>
+                    )}
+
+                    {msg.imageUrl && (
+                      <img
+                        src={msg.imageUrl}
+                        alt="Lampiran"
+                        className="mb-2 max-h-60 rounded-lg object-cover"
+                      />
+                    )}
+
+                    {editingIndex === originalIndex ? (
+                      <div className="space-y-2 min-w-[220px]">
+                        <textarea
+                          value={editingText}
+                          onChange={(e) => setEditingText(e.target.value)}
+                          rows={3}
+                          enterKeyHint="enter"
+                          className="w-full bg-blue-950/60 border border-blue-300/40 rounded-lg p-2 text-sm text-white focus:outline-none resize-none"
+                        />
+                        <div className="flex justify-end gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setEditingIndex(null)}
+                            className="text-blue-100/80 hover:text-white"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => saveEditedMessage(originalIndex)}
+                            className="bg-white text-blue-700 font-medium px-2.5 py-1 rounded"
+                          >
+                            Simpan {"&"} Refresh
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        {msg.content ||
+                          (loading && originalIndex === messages.length - 1
+                            ? "..."
+                            : "")}
+                      </div>
+                    )}
+
+                    {msg.role === "assistant" && msg.failed && !loading && (
+                      <div className="mt-2 flex items-center gap-3 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => handleRetryFailed(originalIndex)}
+                          className="text-amber-300 hover:text-amber-200 underline"
+                        >
+                          Coba lagi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMessage(originalIndex)}
+                          className="text-zinc-400 hover:text-zinc-200"
+                        >
+                          Hapus error
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="mt-1 flex items-center justify-end gap-2">
+                      {msg.createdAt && (
+                        <span className="text-[10px] opacity-70 tabular-nums">
+                          {formatTimeWib(msg.createdAt)}
+                        </span>
+                      )}
+
+                      {msg.role === "assistant" && msg.content && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(msg.content, originalIndex)}
+                          className="text-[11px] text-zinc-400 hover:text-zinc-100"
+                        >
+                          {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
+                        </button>
+                      )}
+
+                      {!loading && editingIndex !== originalIndex && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMenuIndex((prev) =>
+                              prev === originalIndex ? null : originalIndex
+                            )
+                          }
+                          aria-label="Opsi pesan"
+                          className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
+                        >
+                          ⋮
+                        </button>
+                      )}
+                    </div>
+
+                    {openMenuIndex === originalIndex && (
+                      <div
+                        className={`absolute z-20 mt-1 w-32 rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-lg py-1 text-xs ${
+                          msg.role === "user" ? "right-2" : "left-2"
+                        }`}
+                      >
+                        {msg.role === "user" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startEditMessage(originalIndex, msg.content)
+                            }
+                            className="w-full text-left px-3 py-1.5 hover:bg-zinc-800"
+                          >
+                            Edit pesan
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMessage(originalIndex)}
+                          className="w-full text-left px-3 py-1.5 text-red-400 hover:bg-zinc-800"
+                        >
+                          Hapus pesan
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            <div ref={bottomRef} />
+          </div>
+
+          {pendingImage && (
+            <div className="shrink-0 px-3 pt-2 border-t border-zinc-800 bg-zinc-950/60 flex items-center gap-3">
+              <img
+                src={pendingImage}
+                alt="Preview"
+                className="h-14 w-14 rounded-lg object-cover border border-zinc-700"
+              />
+              <span className="text-xs text-zinc-400 flex-1">Foto siap dikirim</span>
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                className="text-xs text-zinc-400 hover:text-zinc-200 px-1.5"
+                onClick={() => setPendingImage(null)}
+                className="text-xs text-red-400 hover:text-red-300"
               >
                 Hapus
               </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto relative z-0">
-          {visibleMessages.length === 0 && (
-            <p className="text-zinc-500 text-sm text-center mt-10">
-              {normalizedQuery
-                ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
-                : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."}
-            </p>
-          )}
-
-          {visibleItems.map(({ msg, originalIndex, showDivider }) => (
-            <div key={msg.id ?? originalIndex} className="space-y-2">
-          {showDivider && msg.createdAt && (
-            <div className="flex justify-center my-2">
-              <span className="text-[11px] text-zinc-400 bg-zinc-950/90 border border-zinc-800 px-3 py-0.5 rounded-full">
-                {formatDayDivider(msg.createdAt)}
-              </span>
             </div>
           )}
 
-          <div
-            className={`flex ${
-              msg.role === "user" ? "justify-end" : "justify-start"
-            }`}
+          <form
+            onSubmit={handleSubmit}
+            className="shrink-0 p-3 border-t border-zinc-800 bg-zinc-900 flex items-end gap-2"
           >
-            <div
-              className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
-                msg.role === "user"
-                  ? "bg-blue-600 text-white"
-                  : "bg-zinc-800 text-zinc-100"
-              }`}
-            >
-              {msg.role === "assistant" && msg.isProactive && (
-                <div className="mb-1">
-                  <span className="inline-block text-[10px] uppercase tracking-wide text-amber-300/90 bg-amber-500/10 border border-amber-400/25 px-1.5 py-0.5 rounded-full">
-                    Proaktif
-                  </span>
-                </div>
-              )}
-
-              {msg.imageUrl && (
-                <img
-                  src={msg.imageUrl}
-                  alt="Lampiran"
-                  className="mb-2 max-h-60 rounded-lg object-cover"
-                />
-              )}
-
-              {editingIndex === originalIndex ? (
-                <div className="space-y-2 min-w-[220px]">
-                  <textarea
-                    value={editingText}
-                    onChange={(e) => setEditingText(e.target.value)}
-                    rows={3}
-                    enterKeyHint="enter"
-                    className="w-full bg-blue-950/60 border border-blue-300/40 rounded-lg p-2 text-sm text-white focus:outline-none resize-none"
-                  />
-                  <div className="flex justify-end gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setEditingIndex(null)}
-                      className="text-blue-100/80 hover:text-white"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => saveEditedMessage(originalIndex)}
-                      className="bg-white text-blue-700 font-medium px-2.5 py-1 rounded"
-                    >
-                      Simpan {"&"} Refresh
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  {msg.content ||
-                    (loading && originalIndex === messages.length - 1
-                      ? "..."
-                      : "")}
-                </div>
-              )}
-
-              {msg.role === "assistant" && msg.failed && !loading && (
-                <div className="mt-2 flex items-center gap-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => handleRetryFailed(originalIndex)}
-                    className="text-amber-300 hover:text-amber-200 underline"
-                  >
-                    Coba lagi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteMessage(originalIndex)}
-                    className="text-zinc-400 hover:text-zinc-200"
-                  >
-                    Hapus error
-                  </button>
-                </div>
-              )}
-
-              <div className="mt-1 flex items-center justify-end gap-2">
-                {msg.createdAt && (
-                  <span className="text-[10px] opacity-70 tabular-nums">
-                    {formatTimeWib(msg.createdAt)}
-                  </span>
-                )}
-
-                {msg.role === "assistant" && msg.content && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(msg.content, originalIndex)}
-                    className="text-[11px] text-zinc-400 hover:text-zinc-100"
-                  >
-                    {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
-                  </button>
-                )}
-
-                {!loading && editingIndex !== originalIndex && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenMenuIndex((prev) =>
-                        prev === originalIndex ? null : originalIndex
-                      )
-                    }
-                    aria-label="Opsi pesan"
-                    className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
-                  >
-                    ⋮
-                  </button>
-                )}
-              </div>
-
-              {openMenuIndex === originalIndex && (
-                <div
-                  className={`absolute z-20 mt-1 w-32 rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-lg py-1 text-xs ${
-                    msg.role === "user" ? "right-2" : "left-2"
-                  }`}
-                >
-                  {msg.role === "user" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        startEditMessage(originalIndex, msg.content)
-                      }
-                      className="w-full text-left px-3 py-1.5 hover:bg-zinc-800"
-                    >
-                      Edit pesan
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteMessage(originalIndex)}
-                    className="w-full text-left px-3 py-1.5 text-red-400 hover:bg-zinc-800"
-                  >
-                    Hapus pesan
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-          ))}
-          <div ref={bottomRef} />
-        </div>
-
-        {pendingImage && (
-          <div className="shrink-0 px-3 pt-2 border-t border-zinc-800 bg-zinc-950/60 flex items-center gap-3">
-            <img
-              src={pendingImage}
-              alt="Preview"
-              className="h-14 w-14 rounded-lg object-cover border border-zinc-700"
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="hidden"
             />
-            <span className="text-xs text-zinc-400 flex-1">Foto siap dikirim</span>
             <button
               type="button"
-              onClick={() => setPendingImage(null)}
-              className="text-xs text-red-400 hover:text-red-300"
+              disabled={loading || !sessionId}
+              onClick={() => fileInputRef.current?.click()}
+              className="bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 px-3 py-2 rounded-lg text-sm"
+              title="Tambah foto"
             >
-              Hapus
+              Foto
             </button>
-          </div>
-        )}
-
-        <form
-          onSubmit={handleSubmit}
-          className="shrink-0 p-3 border-t border-zinc-800 bg-zinc-900 flex items-end gap-2"
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageChange}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={loading || !sessionId}
-            onClick={() => fileInputRef.current?.click()}
-            className="bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 px-3 py-2 rounded-lg text-sm"
-            title="Tambah foto"
-          >
-            Foto
-          </button>
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            enterKeyHint={isDesktopInput ? "enter" : "send"}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              resizeTextarea();
-            }}
-            onKeyDown={(e) => {
-              if (
-                isDesktopInput &&
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                if (!loading && sessionId && (input.trim() || pendingImage)) {
-                  e.currentTarget.form?.requestSubmit();
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              enterKeyHint={isDesktopInput ? "enter" : "send"}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                resizeTextarea();
+              }}
+              onKeyDown={(e) => {
+                if (
+                  isDesktopInput &&
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  if (!loading && sessionId && (input.trim() || pendingImage)) {
+                    e.currentTarget.form?.requestSubmit();
+                  }
                 }
-              }
-            }}
-            placeholder="Ketik atau tulis pesan disini..."
-            className="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm leading-relaxed max-h-32 overflow-y-auto resize-none focus:outline-none focus:border-blue-500"
-          />
-          <button
-            type="submit"
-            disabled={loading || !sessionId || (!input.trim() && !pendingImage)}
-            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded-lg text-sm font-medium shrink-0"
-          >
-            Kirim
-          </button>
-        </form>
+              }}
+              placeholder="Ketik atau tulis pesan disini..."
+              className="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm leading-relaxed max-h-32 overflow-y-auto resize-none focus:outline-none focus:border-blue-500"
+            />
+            <button
+              type="submit"
+              disabled={loading || !sessionId || (!input.trim() && !pendingImage)}
+              className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded-lg text-sm font-medium shrink-0"
+            >
+              Kirim
+            </button>
+          </form>
+        </div>
       </div>
-    </main>
     </ChatShell>
   );
 }

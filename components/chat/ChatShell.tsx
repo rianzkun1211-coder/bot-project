@@ -7,9 +7,19 @@ import { InspectorPanel } from "./InspectorPanel";
 
 interface ChatShellProps {
   children: ReactNode;
+  sessionId?: string | null;
+  relationship?: { closeness: number; mood: string } | null;
+  onReset?: () => void;
+  refreshKey?: number;
 }
 
-export function ChatShell({ children }: ChatShellProps) {
+export function ChatShell({
+  children,
+  sessionId,
+  relationship,
+  onReset,
+  refreshKey,
+}: ChatShellProps) {
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
 
@@ -33,9 +43,11 @@ export function ChatShell({ children }: ChatShellProps) {
       </div>
     )}
 
-      {/* Main Chat Area (memuat UI/logika lama di dalam Home) */}
+      {/* Main Chat Area */}
       <main className="flex min-w-0 flex-1 flex-col">
         <ChatHeader
+          relationship={relationship}
+          onReset={onReset}
           onOpenSessions={() => setLeftDrawerOpen(true)}
           onOpenInspector={() => setRightDrawerOpen(true)}
           />
@@ -44,7 +56,11 @@ export function ChatShell({ children }: ChatShellProps) {
 
       {/* Desktop Right Inspector */}
       <aside className="hidden xl:flex xl:w-80 xl:flex-col border-l border-zinc-800 bg-zinc-900/50">
-        <InspectorPanel />
+        <InspectorPanel
+          sessionId={sessionId}
+          relationship={relationship}
+          refreshKey={refreshKey}
+          />
       </aside>
 
       {/* Mobile/Tablet Right Drawer */}
@@ -55,7 +71,12 @@ export function ChatShell({ children }: ChatShellProps) {
           onClick={() => setRightDrawerOpen(false)}
           />
         <aside className="relative z-50 flex w-80 max-w-[85vw] flex-col border-l border-zinc-800 bg-zinc-900">
-          <InspectorPanel onClose={() => setRightDrawerOpen(false)} />
+          <InspectorPanel
+            sessionId={sessionId}
+            relationship={relationship}
+            refreshKey={refreshKey}
+            onClose={() => setRightDrawerOpen(false)}
+            />
         </aside>
       </div>
     )}
