@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, FormEvent, ChangeEvent } from "react";
 import "./globals.css";
 import { ChatShell } from "@/components/chat/ChatShell";
+import { renderInlineMarkdown } from "@/lib/formatMessage";
 
 type Message = {
   id?: string;
@@ -605,7 +606,7 @@ export default function Home() {
                   }`}
                 >
                   <div
-                    className={`relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-wrap break-words ${
+                    className={`group relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm break-words ${
                       msg.role === "user"
                         ? "bg-blue-600 text-white"
                         : "bg-zinc-800 text-zinc-100"
@@ -654,12 +655,13 @@ export default function Home() {
                         </div>
                       </div>
                     ) : (
-                      <div>
-                        {msg.content ||
-                          (loading && originalIndex === messages.length - 1
-                            ? "..."
-                            : "")}
-                      </div>
+                      <p className="whitespace-pre-wrap leading-relaxed">
+                        {msg.content
+                          ? renderInlineMarkdown(msg.content)
+                          : loading && originalIndex === messages.length - 1
+                          ? "..."
+                          : ""}
+                      </p>
                     )}
 
                     {msg.role === "assistant" && msg.failed && !loading && (
@@ -681,9 +683,9 @@ export default function Home() {
                       </div>
                     )}
 
-                    <div className="mt-1 flex items-center justify-end gap-2">
+                    <div className="mt-1.5 flex items-center justify-end gap-2 text-[11px] opacity-75 transition-opacity group-hover:opacity-100">
                       {msg.createdAt && (
-                        <span className="text-[10px] opacity-70 tabular-nums">
+                        <span className="text-[10px] opacity-80 tabular-nums">
                           {formatTimeWib(msg.createdAt)}
                         </span>
                       )}
@@ -692,7 +694,7 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.content, originalIndex)}
-                          className="text-[11px] text-zinc-400 hover:text-zinc-100"
+                          className="rounded px-1 py-0.5 text-zinc-300 hover:bg-white/10 hover:text-white"
                         >
                           {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
                         </button>
