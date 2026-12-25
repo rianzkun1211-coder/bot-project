@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
+import { formatMoodLabel } from "@/lib/mood";
 
 interface MemoryItem {
   id?: string;
@@ -113,7 +114,7 @@ export function InspectorPanel({
           {stateData ? (
       <p className="text-zinc-300">
         {stateData.closeness}/100 ·{" "}
-        <span className="font-medium text-rose-300">{stateData.mood}</span>
+        <span className="font-medium text-rose-300">{formatMoodLabel(stateData.mood)}</span>
       </p>
     ) : loading ? (
       <div className="h-4 w-28 animate-pulse rounded bg-zinc-800" />

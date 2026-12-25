@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { pool } from "@/lib/db";
 import {
@@ -8,6 +9,11 @@ import {
 import { SYSTEM_PROMPT } from "@/lib/prompts/laura";
 import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
 import { extractAndSaveUserMemories } from "@/lib/memory-extractor";
+import {
+  buildSummaryContext,
+  getSessionSummary,
+  maybeUpdateSessionSummary,
+} from "@/lib/summary";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const BUCKET = "chat-images";
@@ -155,11 +161,15 @@ export async function POST(req: Request) {
       }
     );
 
-    const relState = await getRelationshipState();
-    const userContext = await getUserMemoryContext();
+    const [relState, userContext, sessionSummary] = await Promise.all([
+      getRelationshipState(),
+      getUserMemoryContext(),
+      getSessionSummary(sessionId),
+    ]);
     const timeContext = buildTimeContext(lastUserMessageCreatedAt);
     const relationshipContext = buildRelationshipContext(relState);
-    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}`;
+    const summaryContext = buildSummaryContext(sessionSummary);
+    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}`;
 
     const stream = await ai.models.generateContentStream({
       model: "gemini-3.5-flash-lite",
@@ -172,6 +182,28 @@ export async function POST(req: Request) {
 
     const encoder = new TextEncoder();
     let fullReply = "";
+
+    // Pekerjaan latar (ekstraksi memori + ringkasan sesi) dijalankan lewat
+    // after() supaya tidak memperlambat streaming dan tidak gampang
+    // terpotong saat response selesai — beda dengan promise "void" lama.
+    // after() didaftarkan sekarang, tapi menunggu stream selesai lewat
+    // promise ini karena balasan lengkap baru diketahui di akhir stream.
+    let resolveReply!: (reply: string) => void;
+    const replyDone = new Promise<string>((resolve) => {
+      resolveReply = resolve;
+    });
+
+    after(async () => {
+      const reply = await replyDone;
+      if (!reply.trim()) return;
+      await Promise.allSettled([
+        extractAndSaveUserMemories({
+          userText: cleanMessage,
+          assistantReply: reply,
+        }),
+        maybeUpdateSessionSummary(sessionId),
+      ]);
+    });
 
     const readable = new ReadableStream({
       async start(controller) {
@@ -195,15 +227,17 @@ export async function POST(req: Request) {
             });
           }
 
-          void extractAndSaveUserMemories({
-            userText: cleanMessage,
-            assistantReply: fullReply,
-          });
-
+          resolveReply(fullReply);
           controller.close();
         } catch (err) {
+          resolveReply("");
           controller.error(err);
         }
+      },
+      cancel() {
+        // Client memutus stream di tengah jalan: jangan jalankan
+        // pekerjaan latar untuk balasan yang tidak pernah tersimpan.
+        resolveReply("");
       },
     });
 

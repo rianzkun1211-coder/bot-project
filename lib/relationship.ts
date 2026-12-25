@@ -1,4 +1,10 @@
 import { pool } from "@/lib/db";
+import { buildMoodContext, computeAutoMood } from "@/lib/mood";
+import { getWibHour, hoursBetween } from "@/lib/time";
+
+// Tetap di-re-export supaya import lama dari "@/lib/relationship" tidak pecah.
+// Implementasi aslinya sekarang di lib/mood.ts (murni, aman untuk client).
+export { buildMoodContext, computeAutoMood };
 
 export type RelationshipState = {
   closeness: number;
@@ -37,7 +43,18 @@ export async function getRelationshipState(): Promise<RelationshipState> {
   }
 }
 
-export function buildRelationshipContext(state: RelationshipState): string {
+/**
+ * Konteks relationship untuk system prompt.
+ *
+ * Menggabungkan dua lapis mood jadi satu instruksi supaya model tidak
+ * menerima perintah yang bertabrakan:
+ * - mood tersimpan = reaksi dari obrolan terakhir (di database)
+ * - auto-mood = suasana sekarang, dihitung dari jam WIB + lama user hilang
+ */
+export function buildRelationshipContext(
+  state: RelationshipState,
+  now: Date = new Date()
+): string {
   const toneHint =
     state.closeness >= 60
       ? "Lebih luwes dan gampang keceplosan peduli, tapi gengsi tsundere tetap ada."
@@ -45,24 +62,19 @@ export function buildRelationshipContext(state: RelationshipState): string {
       ? "Sudah cukup akrab; ketus di luar, tapi mulai nyaman menimpali."
       : "Masih jaga jarak dan gengsi tinggi; agak kaku kalau dipuji.";
 
+  const autoMood = computeAutoMood(
+    hoursBetween(state.lastInteractionAt, now),
+    getWibHour(now)
+  );
+
   return `
 [Relationship State]
 - Closeness: ${state.closeness}/100
-- Mood: ${state.mood}
+- Mood dari obrolan terakhir: ${state.mood}
 - Panduan: ${toneHint}
-`;
-}
 
-export function computeAutoMood(hoursSinceUser: number, hourWib: number): string {
-  if (hourWib >= 0 && hourWib < 5) return "agak ngantuk dan heran kenapa kamu masih melek";
-  if (hoursSinceUser >= 24) return "sedikit jutek dan gengsi karena lama nggak ada kabar";
-  if (hoursSinceUser >= 12) return "agak penasaran tapi tetap jaga jarak santai";
-  if (hourWib >= 21) return "lebih rileks dan sedikit lembut";
-  return "netral, santai, tetap sedikit gengsi";
-}
-
-export function buildMoodContext(mood: string): string {
-  return `[Suasana Hati Saat Ini]\n- Mood Laura sekarang: ${mood}. Biarkan ini memengaruhi nada bicaramu secara tipis saja, jangan disebutkan secara eksplisit.`;
+${buildMoodContext(autoMood)}
+`.trim();
 }
 
 export async function updateRelationshipAfterTurn(params: {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu, RotateCcw, Sparkles } from "lucide-react";
+import { formatMoodLabel } from "@/lib/mood";
 
 interface RelationshipBadge {
   closeness: number;
@@ -44,7 +45,7 @@ export function ChatHeader({
               </h1>
               {relationship && (
       <span className="truncate rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/80 px-2 py-0.5 text-[10px] font-medium text-indigo-200">
-        {relationship.closeness}/100 · {relationship.mood}
+        {relationship.closeness}/100 · {formatMoodLabel(relationship.mood)}
       </span>
     )}
             </div>
