@@ -21,32 +21,36 @@ export function ChatHeader({
   onOpenInspector,
 }: ChatHeaderProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-800 bg-zinc-950/80 px-3 backdrop-blur-md sm:px-4">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3 backdrop-blur-md sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenSessions}
-          className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 lg:hidden"
+          className="rounded-lg p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] lg:hidden"
           aria-label="Buka daftar sesi"
           >
           <Menu className="h-5 w-5" />
         </button>
 
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-sm font-semibold text-rose-300 ring-1 ring-rose-500/30">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5b5ce6]/35 to-[#a855f7]/35 text-sm font-semibold text-indigo-100 ring-1 ring-[var(--border-strong)] shadow-[0_0_14px_var(--accent-glow)]">
             L
-            <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-zinc-950" />
+            <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[var(--bg-surface)]" />
           </div>
           <div className="min-w-0 leading-tight">
             <div className="flex items-center gap-2">
-              <h1 className="truncate text-sm font-semibold text-zinc-100">Laura</h1>
+              <h1 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                Laura
+              </h1>
               {relationship && (
-      <span className="truncate rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+      <span className="truncate rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/80 px-2 py-0.5 text-[10px] font-medium text-indigo-200">
         {relationship.closeness}/100 · {relationship.mood}
       </span>
     )}
             </div>
-            <p className="truncate text-[11px] text-zinc-400">Online · Proactive aktif</p>
+            <p className="truncate text-[11px] text-[var(--text-muted)]">
+              Online · Proactive aktif
+            </p>
           </div>
         </div>
       </div>
@@ -56,7 +60,7 @@ export function ChatHeader({
       <button
         type="button"
         onClick={onReset}
-        className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+        className="flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/80 px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)]"
         >
         <RotateCcw className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Reset chat</span>
@@ -66,9 +70,9 @@ export function ChatHeader({
         <button
           type="button"
           onClick={onOpenInspector}
-          className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 xl:hidden"
+          className="flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)]/80 px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] xl:hidden"
           >
-          <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+          <Sparkles className="h-3.5 w-3.5 text-violet-300" />
           <span>Info</span>
         </button>
       </div>

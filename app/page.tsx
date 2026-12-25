@@ -380,8 +380,8 @@ export default function Home() {
       const isUploadError =
         err instanceof Error &&
         (err.message === "UPLOAD_FAILED" ||
-         err.message.toLowerCase().includes("unggah") ||
-         err.message.toLowerCase().includes("upload"));
+          err.message.toLowerCase().includes("unggah") ||
+          err.message.toLowerCase().includes("upload"));
 
       setMessages((prev) => {
         const next = [...prev];
@@ -402,7 +402,7 @@ export default function Home() {
       await loadRelationshipState();
     }
   }
-  
+
   async function handleRetryFailed(assistantIndex: number) {
     if (loading || !sessionId) return;
     const prevUser = messages[assistantIndex - 1];
@@ -567,22 +567,22 @@ export default function Home() {
       onReset={handleReset}
       refreshKey={messages.length}
     >
-      <div className="h-full overflow-hidden bg-zinc-950 text-zinc-100 flex flex-col items-center p-4">
-        <div className="w-full max-w-2xl flex flex-col flex-1 min-h-0 border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900">
-          <div className="shrink-0 relative z-20 bg-zinc-900 shadow-md">
-            <div className="px-3 py-2 border-b border-zinc-800 bg-zinc-950 flex items-center gap-2">
+      <div className="flex h-full flex-col items-center overflow-hidden p-3 text-[var(--text-primary)] sm:p-4">
+        <div className="flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 shadow-[0_12px_40px_rgba(9,8,23,0.45)] backdrop-blur-md">
+          <div className="relative z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3 py-2.5">
+            <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari kata kunci di riwayat..."
-                className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-blue-500"
+                className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="text-xs text-zinc-400 hover:text-zinc-200 px-1.5"
+                  className="px-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   Hapus
                 </button>
@@ -590,9 +590,9 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto relative z-0">
+          <div className="relative z-0 flex-1 min-h-0 space-y-3 overflow-y-auto p-4">
             {visibleMessages.length === 0 && (
-              <p className="text-zinc-500 text-sm text-center mt-10">
+              <p className="mt-10 text-center text-sm text-[var(--text-muted)]">
                 {normalizedQuery
                   ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
                   : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."}
@@ -602,8 +602,8 @@ export default function Home() {
             {visibleItems.map(({ msg, originalIndex, showDivider }) => (
               <div key={msg.id ?? originalIndex} className="space-y-2">
                 {showDivider && msg.createdAt && (
-                  <div className="flex justify-center my-2">
-                    <span className="text-[11px] text-zinc-400 bg-zinc-950/90 border border-zinc-800 px-3 py-0.5 rounded-full">
+                  <div className="my-2 flex justify-center">
+                    <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/90 px-3 py-0.5 text-[11px] text-[var(--text-secondary)]">
                       {formatDayDivider(msg.createdAt)}
                     </span>
                   </div>
@@ -615,15 +615,15 @@ export default function Home() {
                   }`}
                 >
                   <div
-                    className={`group relative max-w-[80%] px-3.5 py-2 rounded-2xl text-sm break-words ${
+                    className={`group relative max-w-[80%] break-words rounded-2xl px-3.5 py-2 text-sm ${
                       msg.role === "user"
-                        ? "bg-blue-600 text-white"
-                        : "bg-zinc-800 text-zinc-100"
+                        ? "bg-gradient-to-br from-[#4f52e8] to-[#6d4aff] text-white shadow-[0_8px_24px_var(--accent-glow)]"
+                        : "border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
                     }`}
                   >
                     {msg.role === "assistant" && msg.isProactive && (
                       <div className="mb-1">
-                        <span className="inline-block text-[10px] uppercase tracking-wide text-amber-300/90 bg-amber-500/10 border border-amber-400/25 px-1.5 py-0.5 rounded-full">
+                        <span className="inline-block rounded-full border border-violet-400/30 bg-violet-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-200">
                           Proaktif
                         </span>
                       </div>
@@ -638,26 +638,26 @@ export default function Home() {
                     )}
 
                     {editingIndex === originalIndex ? (
-                      <div className="space-y-2 min-w-[220px]">
+                      <div className="min-w-[220px] space-y-2">
                         <textarea
                           value={editingText}
                           onChange={(e) => setEditingText(e.target.value)}
                           rows={3}
                           enterKeyHint="enter"
-                          className="w-full bg-blue-950/60 border border-blue-300/40 rounded-lg p-2 text-sm text-white focus:outline-none resize-none"
+                          className="w-full resize-none rounded-lg border border-indigo-300/40 bg-[#1a1640]/80 p-2 text-sm text-white focus:outline-none"
                         />
                         <div className="flex justify-end gap-2 text-xs">
                           <button
                             type="button"
                             onClick={() => setEditingIndex(null)}
-                            className="text-blue-100/80 hover:text-white"
+                            className="text-indigo-100/80 hover:text-white"
                           >
                             Batal
                           </button>
                           <button
                             type="button"
                             onClick={() => saveEditedMessage(originalIndex)}
-                            className="bg-white text-blue-700 font-medium px-2.5 py-1 rounded"
+                            className="rounded bg-white px-2.5 py-1 font-medium text-[#4f52e8]"
                           >
                             Simpan {"&"} Refresh
                           </button>
@@ -678,14 +678,14 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => handleRetryFailed(originalIndex)}
-                          className="text-amber-300 hover:text-amber-200 underline"
+                          className="text-amber-300 underline hover:text-amber-200"
                         >
                           Coba lagi
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteMessage(originalIndex)}
-                          className="text-zinc-400 hover:text-zinc-200"
+                          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         >
                           Hapus error
                         </button>
@@ -703,7 +703,7 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => handleCopy(msg.content, originalIndex)}
-                          className="rounded px-1 py-0.5 text-zinc-300 hover:bg-white/10 hover:text-white"
+                          className="rounded px-1 py-0.5 text-[var(--text-secondary)] hover:bg-white/10 hover:text-white"
                         >
                           {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
                         </button>
@@ -718,7 +718,7 @@ export default function Home() {
                             )
                           }
                           aria-label="Opsi pesan"
-                          className="text-xs px-1 leading-none opacity-75 hover:opacity-100"
+                          className="px-1 text-xs leading-none opacity-75 hover:opacity-100"
                         >
                           ⋮
                         </button>
@@ -727,7 +727,7 @@ export default function Home() {
 
                     {openMenuIndex === originalIndex && (
                       <div
-                        className={`absolute z-20 mt-1 w-32 rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-lg py-1 text-xs ${
+                        className={`absolute z-20 mt-1 w-32 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 text-xs text-[var(--text-primary)] shadow-lg ${
                           msg.role === "user" ? "right-2" : "left-2"
                         }`}
                       >
@@ -737,7 +737,7 @@ export default function Home() {
                             onClick={() =>
                               startEditMessage(originalIndex, msg.content)
                             }
-                            className="w-full text-left px-3 py-1.5 hover:bg-zinc-800"
+                            className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-card-hover)]"
                           >
                             Edit pesan
                           </button>
@@ -745,7 +745,7 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => handleDeleteMessage(originalIndex)}
-                          className="w-full text-left px-3 py-1.5 text-red-400 hover:bg-zinc-800"
+                          className="w-full px-3 py-1.5 text-left text-red-400 hover:bg-[var(--bg-card-hover)]"
                         >
                           Hapus pesan
                         </button>
@@ -759,13 +759,15 @@ export default function Home() {
           </div>
 
           {pendingImage && (
-            <div className="shrink-0 px-3 pt-2 border-t border-zinc-800 bg-zinc-950/60 flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-input)]/80 px-3 pt-2 pb-2">
               <img
                 src={pendingImage}
                 alt="Preview"
-                className="h-14 w-14 rounded-lg object-cover border border-zinc-700"
+                className="h-14 w-14 rounded-lg border border-[var(--border-subtle)] object-cover"
               />
-              <span className="text-xs text-zinc-400 flex-1">Foto siap dikirim</span>
+              <span className="flex-1 text-xs text-[var(--text-secondary)]">
+                Foto siap dikirim
+              </span>
               <button
                 type="button"
                 onClick={() => setPendingImage(null)}
@@ -778,7 +780,7 @@ export default function Home() {
 
           <form
             onSubmit={handleSubmit}
-            className="shrink-0 p-3 border-t border-zinc-800 bg-zinc-900 flex items-end gap-2"
+            className="flex shrink-0 items-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 p-3"
           >
             <input
               ref={fileInputRef}
@@ -791,7 +793,7 @@ export default function Home() {
               type="button"
               disabled={loading || !sessionId}
               onClick={() => fileInputRef.current?.click()}
-              className="bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 px-3 py-2 rounded-lg text-sm"
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-hover)] disabled:opacity-50"
               title="Tambah foto"
             >
               Foto
@@ -819,12 +821,12 @@ export default function Home() {
                 }
               }}
               placeholder="Ketik atau tulis pesan disini..."
-              className="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm leading-relaxed max-h-32 overflow-y-auto resize-none focus:outline-none focus:border-blue-500"
+              className="max-h-32 flex-1 resize-none overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !sessionId || (!input.trim() && !pendingImage)}
-              className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 px-4 py-2 rounded-lg text-sm font-medium shrink-0"
+              className="shrink-0 rounded-xl bg-gradient-to-r from-[#5b5ce6] to-[#7c4dff] px-4 py-2 text-sm font-medium text-white shadow-[0_6px_20px_var(--accent-glow)] transition hover:brightness-110 disabled:opacity-50"
             >
               Kirim
             </button>
