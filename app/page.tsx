@@ -567,47 +567,48 @@ export default function Home() {
       onReset={handleReset}
       refreshKey={messages.length}
     >
-      <div className="flex h-full flex-col items-center overflow-hidden p-3 text-[var(--text-primary)] sm:p-4">
-        <div className="flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 shadow-[0_12px_40px_rgba(9,8,23,0.45)] backdrop-blur-md">
+      <div className="flex h-full flex-col overflow-hidden p-0 text-[var(--text-primary)]">
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-transparent">
           <div className="relative z-20 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3 py-2.5">
-            <div className="flex items-center gap-2">
+            <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari kata kunci di riwayat..."
                 className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
-              />
+                />
               {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="px-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                >
-                  Hapus
-                </button>
-              )}
+      <button
+        type="button"
+        onClick={() => setSearchQuery("")}
+        className="px-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+        Hapus
+      </button>
+    )}
             </div>
           </div>
 
-          <div className="relative z-0 flex-1 min-h-0 space-y-3 overflow-y-auto p-4">
-            {visibleMessages.length === 0 && (
-              <p className="mt-10 text-center text-sm text-[var(--text-muted)]">
-                {normalizedQuery
-                  ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
-                  : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."}
-              </p>
-            )}
+          <div className="relative z-0 flex-1 min-h-0 overflow-y-auto p-4">
+            <div className="mx-auto w-full max-w-2xl space-y-3">
+              {visibleMessages.length === 0 && (
+      <p className="mt-10 text-center text-sm text-[var(--text-muted)]">
+        {normalizedQuery
+        ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
+        : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."}
+      </p>
+    )}
 
-            {visibleItems.map(({ msg, originalIndex, showDivider }) => (
-              <div key={msg.id ?? originalIndex} className="space-y-2">
-                {showDivider && msg.createdAt && (
-                  <div className="my-2 flex justify-center">
-                    <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/90 px-3 py-0.5 text-[11px] text-[var(--text-secondary)]">
-                      {formatDayDivider(msg.createdAt)}
-                    </span>
-                  </div>
-                )}
+              {visibleItems.map(({ msg, originalIndex, showDivider }) => (
+      <div key={msg.id ?? originalIndex} className="space-y-2">
+        {showDivider && msg.createdAt && (
+        <div className="my-2 flex justify-center">
+          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/90 px-3 py-0.5 text-[11px] text-[var(--text-secondary)]">
+            {formatDayDivider(msg.createdAt)}
+          </span>
+        </div>
+      )}
 
                 <div
                   className={`flex ${
@@ -754,34 +755,39 @@ export default function Home() {
                   </div>
                 </div>
               </div>
-            ))}
-            <div ref={bottomRef} />
+              ))}
+
+              <div ref={bottomRef} />
+            </div>
           </div>
 
-          {pendingImage && (
-            <div className="flex shrink-0 items-center gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-input)]/80 px-3 pt-2 pb-2">
-              <img
-                src={pendingImage}
-                alt="Preview"
-                className="h-14 w-14 rounded-lg border border-[var(--border-subtle)] object-cover"
-              />
-              <span className="flex-1 text-xs text-[var(--text-secondary)]">
-                Foto siap dikirim
-              </span>
-              <button
-                type="button"
-                onClick={() => setPendingImage(null)}
-                className="text-xs text-red-400 hover:text-red-300"
-              >
-                Hapus
-              </button>
-            </div>
-          )}
+      {pendingImage && (
+      <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-input)]/80 px-3 py-2">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+          <img
+            src={pendingImage}
+            alt="Preview"
+            className="h-14 w-14 rounded-lg border border-[var(--border-subtle)] object-cover"
+            />
+          <span className="flex-1 text-xs text-[var(--text-secondary)]">
+            Foto siap dikirim
+          </span>
+          <button
+            type="button"
+            onClick={() => setPendingImage(null)}
+            className="text-xs text-red-400 hover:text-red-300"
+            >
+            Hapus
+          </button>
+        </div>
+      </div>
+    )}
 
           <form
             onSubmit={handleSubmit}
-            className="flex shrink-0 items-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 p-3"
+            className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 p-3"
           >
+            <div className="mx-auto flex w-full max-w-2xl items-end gap-2">
             <input
               ref={fileInputRef}
               type="file"
@@ -826,10 +832,11 @@ export default function Home() {
             <button
               type="submit"
               disabled={loading || !sessionId || (!input.trim() && !pendingImage)}
-              className="shrink-0 rounded-xl bg-gradient-to-r from-[#5b5ce6] to-[#7c4dff] px-4 py-2 text-sm font-medium text-white shadow-[0_6px_20px_var(--accent-glow)] transition hover:brightness-110 disabled:opacity-50"
+              className="shrink-0 rounded-xl bg-gradient-to-r from-[#5b5ce6] to-[#7c4dff] px-4 py-2 text-sm font-medium text-white shadow-[0_6px_20px_var(--accent-glow)] transition hover:brightness-110 disabled:opacity-45"
             >
               Kirim
             </button>
+            </div>
           </form>
         </div>
       </div>
