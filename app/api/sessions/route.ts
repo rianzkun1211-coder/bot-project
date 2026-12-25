@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { signStoragePath } from "@/lib/storage";
 
 export async function GET() {
   try {
@@ -17,16 +18,29 @@ export async function GET() {
     }
 
     const messagesRes = await pool.query(
-      "select id, role, content, created_at from messages where session_id = $1 order by id asc",
+      "select id, role, content, image_url, is_proactive, created_at from messages where session_id = $1 order by id asc",
       [session.id]
     );
 
-    const messages = messagesRes.rows.map((row) => ({
-      id: row.id,
-      role: row.role,
-      content: row.content,
-      createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
-    }));
+    // image_url di database adalah storage path, bukan URL siap pakai.
+    // Tukar jadi signed URL supaya foto tetap tampil setelah reload,
+    // sama seperti badge "Proaktif" yang butuh is_proactive.
+    const messages = await Promise.all(
+      messagesRes.rows.map(async (row) => ({
+        id: row.id,
+        role: row.role,
+        content: row.content,
+        imageUrl: row.image_url
+          ? row.image_url.startsWith("http") || row.image_url.startsWith("data:")
+            ? row.image_url
+            : ((await signStoragePath(row.image_url)) ?? undefined)
+          : undefined,
+        isProactive: Boolean(row.is_proactive),
+        createdAt: row.created_at
+          ? new Date(row.created_at).toISOString()
+          : undefined,
+      }))
+    );
 
     return NextResponse.json({
       sessionId: session.id,

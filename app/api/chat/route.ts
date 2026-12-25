@@ -9,6 +9,7 @@ import {
 import { SYSTEM_PROMPT } from "@/lib/prompts/laura";
 import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
 import { extractAndSaveUserMemories } from "@/lib/memory-extractor";
+import { downloadStorageImage } from "@/lib/storage";
 import {
   buildSummaryContext,
   getSessionSummary,
@@ -16,7 +17,6 @@ import {
 } from "@/lib/summary";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const BUCKET = "chat-images";
 
 type ParsedImage = { mimeType: string; base64: string };
 
@@ -29,42 +29,64 @@ function parseImageDataUrl(dataUrl: unknown): ParsedImage | null {
   return { mimeType, base64: match[2] };
 }
 
-async function downloadStorageImage(storagePath: string): Promise<ParsedImage | null> {
-  const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(
-    /\/$/,
-    ""
-  );
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-
-  const res = await fetch(`${url}/storage/v1/object/authenticated/${BUCKET}/${storagePath}`, {
-    headers: {
-      Authorization: `Bearer ${serviceKey}`,
-      apikey: serviceKey,
-    },
-  });
-  if (!res.ok) return null;
-
-  const contentType = res.headers.get("content-type") || "image/jpeg";
-  const mimeType = contentType.split(";")[0].trim().toLowerCase();
-  if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return null;
-
-  const arrayBuffer = await res.arrayBuffer();
-  return { mimeType, base64: Buffer.from(arrayBuffer).toString("base64") };
-}
-
 export async function POST(req: Request) {
   try {
-    const { sessionId, message, imageData, storagePath } = await req.json();
+    const { sessionId, message, imageData, storagePath, retry, retryMessageId } =
+      await req.json();
 
-    const cleanMessage = typeof message === "string" ? message.trim() : "";
-    const parsedImage =
+    if (!sessionId) {
+      return Response.json(
+        { error: "sessionId dan message atau gambar wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    let cleanMessage = typeof message === "string" ? message.trim() : "";
+    let parsedImage =
       parseImageDataUrl(imageData) ??
       (typeof storagePath === "string" && storagePath
         ? await downloadStorageImage(storagePath)
         : null);
 
-    if (!sessionId || (!cleanMessage && !parsedImage)) {
+    // Retry balasan yang gagal: kalau pesan user-nya sudah tersimpan,
+    // pakai ulang baris itu — jangan insert duplikat. Isi pesan dan
+    // fotonya diambil dari database/storage, bukan dari kiriman client
+    // (imageUrl di client bisa berupa signed URL yang tidak bisa
+    // di-parse sebagai data URL).
+    const isRetry =
+      retry === true &&
+      (typeof retryMessageId === "string" || typeof retryMessageId === "number") &&
+      String(retryMessageId).length > 0;
+
+    let existingRetry: {
+      id: unknown;
+      content: string;
+      image_url: string | null;
+    } | null = null;
+
+    if (isRetry) {
+      const existingRes = await pool.query(
+        `select id, content, image_url from messages
+         where id = $1 and session_id = $2 and role = 'user'
+         limit 1`,
+        [retryMessageId, sessionId]
+      );
+      existingRetry = existingRes.rows[0] ?? null;
+      if (!existingRetry) {
+        return Response.json(
+          { error: "Pesan yang mau di-retry tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+      cleanMessage =
+        existingRetry.content === "[Mengirim foto]" ? "" : existingRetry.content;
+      if (existingRetry.image_url) {
+        parsedImage =
+          (await downloadStorageImage(existingRetry.image_url)) ?? parsedImage;
+      }
+    }
+
+    if (!existingRetry && !cleanMessage && !parsedImage) {
       return Response.json(
         { error: "sessionId dan message atau gambar wajib diisi." },
         { status: 400 }
@@ -74,26 +96,43 @@ export async function POST(req: Request) {
     const dbContent = cleanMessage || "[Mengirim foto]";
     const dbImageUrl = typeof storagePath === "string" && storagePath ? storagePath : null;
 
-    // Ambil waktu pesan user sebelumnya sebelum insert pesan baru
-    const prevUserRes = await pool.query(
-      `select created_at from messages
-       where session_id = $1 and role = 'user'
-       order by id desc
-       limit 1`,
-      [sessionId]
-    );
+    // Ambil waktu pesan user sebelumnya (sebelum pesan ini) untuk
+    // konteks jeda waktu. Pada retry, "sebelumnya" berarti sebelum
+    // pesan yang di-retry, bukan pesan itu sendiri.
+    const prevUserRes = existingRetry
+      ? await pool.query(
+          `select created_at from messages
+           where session_id = $1 and role = 'user' and id < $2
+           order by id desc
+           limit 1`,
+          [sessionId, existingRetry.id]
+        )
+      : await pool.query(
+          `select created_at from messages
+           where session_id = $1 and role = 'user'
+           order by id desc
+           limit 1`,
+          [sessionId]
+        );
 
     const lastUserMessageCreatedAt: Date | string | null =
       prevUserRes.rows[0]?.created_at ?? null;
 
-    const insertedUser = await pool.query(
-      `insert into messages (session_id, role, content, image_url)
-       values ($1, 'user', $2, $3) returning id`,
-      [sessionId, dbContent, dbImageUrl]
-    );
-    const userMessageId = insertedUser.rows[0]?.id;
+    let userMessageId: unknown;
+    if (existingRetry) {
+      userMessageId = existingRetry.id;
+    } else {
+      const insertedUser = await pool.query(
+        `insert into messages (session_id, role, content, image_url)
+         values ($1, 'user', $2, $3) returning id`,
+        [sessionId, dbContent, dbImageUrl]
+      );
+      userMessageId = insertedUser.rows[0]?.id;
+    }
 
-    const lower = cleanMessage.toLowerCase();
+    // Pada retry, trigger pause tidak diterapkan ulang: pesan aslinya
+    // sudah pernah memicunya, dan retry bukan pesan baru dari user.
+    const lower = existingRetry ? "" : cleanMessage.toLowerCase();
 
     const pauseTriggers: { words: string[]; hours: number }[] = [
       { words: ["selamat tidur"], hours: 8 },
@@ -119,15 +158,25 @@ export async function POST(req: Request) {
     }
 
 
-    const historyRes = await pool.query(
-      `select role, content, image_url from (
-         select id, role, content, image_url from messages
-         where session_id = $1
-         order by id desc
-         limit 20
-       ) sub order by id asc`,
-      [sessionId]
-    );
+    const historyRes = existingRetry
+      ? await pool.query(
+          `select role, content, image_url from (
+             select id, role, content, image_url from messages
+             where session_id = $1 and id <= $2
+             order by id desc
+             limit 20
+           ) sub order by id asc`,
+          [sessionId, existingRetry.id]
+        )
+      : await pool.query(
+          `select role, content, image_url from (
+             select id, role, content, image_url from messages
+             where session_id = $1
+             order by id desc
+             limit 20
+           ) sub order by id asc`,
+          [sessionId]
+        );
 
     const contents = historyRes.rows.map(
       (m: { role: string; content: string; image_url: string | null }, idx: number) => {

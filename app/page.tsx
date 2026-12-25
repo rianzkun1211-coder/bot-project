@@ -421,6 +421,10 @@ export default function Home() {
         message: prevUser.content === "[Mengirim foto]" ? "" : prevUser.content,
         imageData: prevUser.imageUrl,
         retry: true,
+        // Kalau pesan user-nya sudah tersimpan di database, server memakai
+        // ulang baris itu (termasuk foto dari storage) alih-alih insert
+        // duplikat. Kalau belum tersimpan (id kosong), server insert baru.
+        retryMessageId: prevUser.id,
       });
     } catch {
       setMessages((prev) => {

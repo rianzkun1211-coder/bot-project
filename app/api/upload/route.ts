@@ -1,14 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-
-const BUCKET = "chat-images";
-
-function getSupabaseConfig() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-  return { url: url.replace(/\/$/, ""), serviceKey };
-}
+import {
+  CHAT_IMAGES_BUCKET,
+  encodeStoragePath,
+  getSupabaseStorageConfig,
+  signStoragePath,
+} from "@/lib/storage";
 
 function parseBase64Image(dataUrl: string): { mimeType: string; buffer: Buffer } | null {
   const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
@@ -21,7 +18,7 @@ function parseBase64Image(dataUrl: string): { mimeType: string; buffer: Buffer }
 
 export async function POST(req: Request) {
   try {
-    const cfg = getSupabaseConfig();
+    const cfg = getSupabaseStorageConfig();
     if (!cfg) {
       return NextResponse.json(
         { error: "Konfigurasi Supabase Storage belum lengkap." },
@@ -49,7 +46,7 @@ export async function POST(req: Request) {
     const storagePath = `${sessionId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
     const uploadRes = await fetch(
-      `${cfg.url}/storage/v1/object/${BUCKET}/${storagePath}`,
+      `${cfg.url}/storage/v1/object/${CHAT_IMAGES_BUCKET}/${encodeStoragePath(storagePath)}`,
       {
         method: "POST",
         headers: {
@@ -71,28 +68,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const signRes = await fetch(
-      `${cfg.url}/storage/v1/object/sign/${BUCKET}/${storagePath}`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${cfg.serviceKey}`,
-          apikey: cfg.serviceKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ expiresIn: 60 * 60 * 24 * 7 }), // 7 hari
-      }
-    );
-
-    let signedUrl: string | null = null;
-    if (signRes.ok) {
-      const signData = await signRes.json().catch(() => null);
-      if (signData?.signedURL) {
-        signedUrl = signData.signedURL.startsWith("http")
-          ? signData.signedURL
-          : `${cfg.url}/storage/v1${signData.signedURL}`;
-      }
-    }
+    const signedUrl = await signStoragePath(storagePath);
 
     return NextResponse.json({ storagePath, signedUrl });
   } catch (error) {

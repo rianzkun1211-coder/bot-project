@@ -55,44 +55,61 @@ export async function PATCH(req: Request, context: RouteContext) {
 
     const cleanContent = content.trim();
 
-    const targetRes = await pool.query(
-      `select id, role, created_at from messages
-       where id = $1 and session_id = $2`,
-      [id, sessionId]
-    );
-
-    const target = targetRes.rows[0];
-    if (!target) {
-      return Response.json({ error: "Pesan tidak ditemukan." }, { status: 404 });
-    }
-
-    if (target.role !== "user") {
-      return Response.json(
-        { error: "Hanya pesan user yang bisa diedit dan di-refresh." },
-        { status: 400 }
-      );
-    }
-
-    // Update konten pesan user dan hapus semua pesan setelahnya di sesi yang sama
-    await pool.query("begin");
+    // Transaksi harus berjalan di SATU koneksi yang sama. pool.query()
+    // berurutan tidak menjamin itu — "begin" bisa mendarat di koneksi A
+    // sementara update/delete-nya di koneksi B, jadi transaksinya semu.
+    // Ambil client khusus dari pool untuk seluruh rangkaian ini.
+    const client = await pool.connect();
+    let target: { id: unknown; role: string; created_at: Date | string };
     try {
-      await pool.query(
+      await client.query("begin");
+
+      const targetRes = await client.query(
+        `select id, role, created_at from messages
+         where id = $1 and session_id = $2
+         for update`,
+        [id, sessionId]
+      );
+
+      target = targetRes.rows[0];
+      if (!target) {
+        await client.query("rollback");
+        return Response.json(
+          { error: "Pesan tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+
+      if (target.role !== "user") {
+        await client.query("rollback");
+        return Response.json(
+          { error: "Hanya pesan user yang bisa diedit dan di-refresh." },
+          { status: 400 }
+        );
+      }
+
+      // Update konten pesan user dan hapus semua pesan setelahnya
+      // di sesi yang sama, atomik dalam satu transaksi.
+      await client.query(
         "update messages set content = $1 where id = $2 and session_id = $3",
         [cleanContent, id, sessionId]
       );
 
-      await pool.query(
-        `delete from messages
-         where session_id = $1
-           and (id > $2 or (id = $2 and false))
-           and created_at >= $3
-           and id <> $2`,
-        [sessionId, id, target.created_at]
+      await client.query(
+        "delete from messages where session_id = $1 and id > $2",
+        [sessionId, id]
       );
-      await pool.query("commit");
+
+      await client.query("commit");
     } catch (txErr) {
-      await pool.query("rollback");
+      try {
+        await client.query("rollback");
+      } catch {
+        // Transaksi mungkin sudah tidak aktif (mis. commit yang gagal).
+      }
       throw txErr;
+    } finally {
+      client.release();
     }
 
     // Ambil riwayat sampai pesan yang baru diedit

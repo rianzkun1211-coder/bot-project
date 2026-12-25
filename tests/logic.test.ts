@@ -3,6 +3,7 @@ import { decideProactive, type ProactiveInput } from "../lib/proactive";
 import { computeAutoMood, formatMoodLabel } from "../lib/mood";
 import { shouldUpdateSummary } from "../lib/summary-policy";
 import { getWibParts, hoursBetween, startOfWibDay } from "../lib/time";
+import { encodeStoragePath } from "../lib/storage";
 
 // "Sekarang" tetap supaya tes deterministik: Sabtu 2026-12-26 16.00 WIB.
 const NOW = new Date("2026-12-26T16:00:00+07:00");
@@ -170,5 +171,14 @@ describe("time WIB", () => {
       "2026-12-25T17:00:00.000Z"
     );
     expect(hoursBetween("2026-12-26T10:00:00+07:00", NOW)).toBe(6);
+  });
+});
+
+describe("encodeStoragePath", () => {
+  test("meng-encode segmen tapi mempertahankan pemisah folder", () => {
+    expect(encodeStoragePath("sesi 1/foto liburan.jpg")).toBe(
+      "sesi%201/foto%20liburan.jpg"
+    );
+    expect(encodeStoragePath("abc/123-uuid.png")).toBe("abc/123-uuid.png");
   });
 });
