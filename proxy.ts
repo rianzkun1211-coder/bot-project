@@ -44,7 +44,9 @@ export async function proxy(req: NextRequest) {
     pathname === "/api/auth/login" ||
     pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/_next/") ||
-    pathname === "/favicon.ico"
+    pathname === "/favicon.ico" ||
+    pathname === "/sw.js" ||
+    pathname === "/manifest.webmanifest"
   ) {
     return NextResponse.next();
   }

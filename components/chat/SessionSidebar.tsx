@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { MessageSquare, Plus, Trash2, X } from "lucide-react";
 import { formatDayDivider, formatTimeWib } from "@/lib/time";
+import { PushToggle } from "./PushToggle";
 
 interface SessionSummary {
   id: string;
@@ -179,7 +180,8 @@ export function SessionSidebar({
     )}
       </div>
 
-      <div className="border-t border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+      <div className="space-y-2 border-t border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+        <PushToggle />
         <div className="flex items-center justify-between">
           <span>Status Proaktif</span>
           <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">

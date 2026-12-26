@@ -15,6 +15,7 @@ import {
 import { getWibParts, hoursBetween, startOfWibDay } from "@/lib/time";
 import { buildSummaryContext, getSessionSummary } from "@/lib/summary";
 import { getMostActiveSessionId } from "@/lib/sessions";
+import { sendPushToAll } from "@/lib/push";
 
 
 /**
@@ -206,6 +207,13 @@ export async function GET(req: Request) {
          values ($1, 'assistant', $2, true)`,
         [sessionId, text]
       );
+
+      // Colek perangkatnya juga; kegagalan push tidak membatalkan pesan.
+      await sendPushToAll({
+        title: "Laura",
+        body: text.slice(0, 140),
+        url: "/",
+      });
 
       return NextResponse.json({
         ok: true,
