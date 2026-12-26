@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { renderInlineMarkdown } from "@/lib/formatMessage";
 import { formatDayDivider, formatTimeWib } from "@/lib/time";
 import type { VisibleItem } from "./types";
@@ -23,6 +23,9 @@ type MessageListProps = {
   onDelete: (index: number) => void;
   onStartEdit: (index: number, content: string) => void;
   bottomRef: RefObject<HTMLDivElement | null>;
+  hasMore?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => Promise<void>;
 };
 
 /**
@@ -48,10 +51,39 @@ export function MessageList({
   onDelete,
   onStartEdit,
   bottomRef,
+  hasMore = false,
+  loadingOlder = false,
+  onLoadOlder,
 }: MessageListProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  async function handleLoadOlder() {
+    const el = scrollRef.current;
+    const prevHeight = el?.scrollHeight ?? 0;
+    const prevTop = el?.scrollTop ?? 0;
+    await onLoadOlder?.();
+    // Jaga posisi baca: geser scroll sebesar tinggi konten yang
+    // baru ditambahkan di atas.
+    requestAnimationFrame(() => {
+      if (el) el.scrollTop = prevTop + (el.scrollHeight - prevHeight);
+    });
+  }
   return (
-    <div className="relative z-0 flex-1 min-h-0 overflow-y-auto p-4">
+    <div ref={scrollRef} className="relative z-0 flex-1 min-h-0 overflow-y-auto p-4">
       <div className="mx-auto w-full max-w-2xl space-y-3">
+        {hasMore && (
+          <div className="flex justify-center pb-1">
+            <button
+              type="button"
+              disabled={loadingOlder}
+              onClick={() => void handleLoadOlder()}
+              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/90 px-3 py-1 text-[11px] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] disabled:opacity-50"
+            >
+              {loadingOlder ? "Memuat..." : "Muat pesan lebih lama"}
+            </button>
+          </div>
+        )}
+
         {items.length === 0 && (
           <p className="mt-10 text-center text-sm text-[var(--text-muted)]">
             {emptyLabel}

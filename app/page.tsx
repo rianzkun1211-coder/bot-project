@@ -26,6 +26,13 @@ export default function Home() {
   // Image attachment state (base64 data URL after client-side compression)
   const [pendingImage, setPendingImage] = useState<string | null>(null);
 
+  // Pagination riwayat: server mengirim halaman terakhir (100 pesan);
+  // yang lebih lama dimuat saat diminta. Pencarian jalan di server
+  // supaya tetap menjangkau riwayat yang belum termuat.
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [searchState, setSearchState] = useState<{ q: string; results: Message[] } | null>(null);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   async function loadRelationshipState() {
@@ -52,6 +59,7 @@ export default function Home() {
     if (Array.isArray(data.messages)) {
       setMessages(data.messages);
     }
+    setHasMore(Boolean(data.hasMore));
     return true;
   }
 
@@ -79,6 +87,7 @@ export default function Home() {
       resetChatUi();
       setSessionId(data.sessionId);
       setMessages([]);
+      setHasMore(false);
     } catch {
       // Biarkan sesi sekarang kalau gagal membuat sesi baru
     }
@@ -108,6 +117,56 @@ export default function Home() {
     }
     await loadRelationshipState();
   }
+
+  async function handleLoadOlder() {
+    if (!sessionId || loadingOlder || !hasMore) return;
+    const oldest = messages.find((m) => m.id);
+    if (!oldest?.id) return;
+    setLoadingOlder(true);
+    try {
+      const res = await fetch(
+        `/api/sessions?sessionId=${encodeURIComponent(sessionId)}&beforeId=${encodeURIComponent(oldest.id)}`
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(data?.messages)) return;
+      setMessages((prev) => {
+        const known = new Set(prev.map((m) => m.id).filter(Boolean));
+        const older = (data.messages as Message[]).filter(
+          (m) => !m.id || !known.has(m.id)
+        );
+        return [...older, ...prev];
+      });
+      setHasMore(Boolean(data.hasMore));
+    } catch {
+      // Biarkan; user bisa coba lagi
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  // Pencarian server-side dengan debounce.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q || !sessionId) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/sessions?sessionId=${encodeURIComponent(sessionId)}&q=${encodeURIComponent(q)}`
+        );
+        const data = await res.json().catch(() => null);
+        if (active && res.ok && Array.isArray(data?.messages)) {
+          setSearchState({ q, results: data.messages });
+        }
+      } catch {
+        // Abaikan; hasil lama tetap tampil
+      }
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, sessionId]);
 
   useEffect(() => {
     let active = true;
@@ -141,16 +200,25 @@ export default function Home() {
         if (!Array.isArray(data.messages)) return;
 
         setMessages((prev) => {
+          const page = data.messages as Message[];
+          if (page.length === 0) return prev.length === 0 ? prev : page;
+          const firstId = Number(page[0]?.id);
+          // Pertahankan pesan lama yang sudah dimuat lewat pagination;
+          // halaman terakhir dari server menggantikan sisanya.
+          const older = Number.isFinite(firstId)
+            ? prev.filter((m) => m.id && Number(m.id) < firstId)
+            : [];
+          const merged = [...older, ...page];
           const prevLast = prev[prev.length - 1];
-          const nextLast = data.messages[data.messages.length - 1];
-          const sameLengthAndId =
-            prev.length === data.messages.length && prevLast?.id === nextLast?.id;
-          const timestampChanged = Boolean(nextLast?.createdAt && !prevLast?.createdAt);
-
-          if (sameLengthAndId && !timestampChanged) {
+          const nextLast = merged[merged.length - 1];
+          if (
+            prev.length === merged.length &&
+            prevLast?.id === nextLast?.id &&
+            prevLast?.content === nextLast?.content
+          ) {
             return prev;
           }
-          return data.messages;
+          return merged;
         });
       } catch {
         // Abaikan error sync latar belakang
@@ -506,10 +574,12 @@ export default function Home() {
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const visibleMessages = normalizedQuery
-    ? messages
-        .map((msg, originalIndex) => ({ msg, originalIndex }))
-        .filter(({ msg }) => msg.content.toLowerCase().includes(normalizedQuery))
+  const isSearching = normalizedQuery.length > 0;
+  const visibleMessages = isSearching
+    ? (searchState?.q === searchQuery.trim() ? searchState.results : []).map((msg, originalIndex) => ({
+        msg,
+        originalIndex,
+      }))
     : messages.map((msg, originalIndex) => ({ msg, originalIndex }));
 
   const visibleItems: VisibleItem[] = [];
@@ -556,20 +626,23 @@ export default function Home() {
 
           <MessageList
             items={visibleItems}
-            totalMessages={messages.length}
+            totalMessages={isSearching ? visibleMessages.length : messages.length}
+            hasMore={!isSearching && hasMore}
+            loadingOlder={loadingOlder}
+            onLoadOlder={handleLoadOlder}
             loading={loading}
             emptyLabel={
               normalizedQuery
                 ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
                 : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."
             }
-            editingIndex={editingIndex}
+            editingIndex={isSearching ? null : editingIndex}
             editingText={editingText}
             onEditingTextChange={setEditingText}
             onCancelEdit={() => setEditingIndex(null)}
             onSaveEdit={saveEditedMessage}
             copiedIndex={copiedIndex}
-            openMenuIndex={openMenuIndex}
+            openMenuIndex={isSearching ? null : openMenuIndex}
             onToggleMenu={(index) =>
               setOpenMenuIndex((prev) => (prev === index ? null : index))
             }
