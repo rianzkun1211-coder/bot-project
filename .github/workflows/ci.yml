@@ -25,11 +25,11 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Typecheck
-        run: bun run typecheck
-
       # Build dengan env dummy: membuktikan app ter-compile tanpa
-      # menyentuh database/produksi sungguhan.
+      # menyentuh database/produksi sungguhan. Build harus sebelum
+      # typecheck: tipe global Next (mis. LayoutProps) baru
+      # dihasilkan saat build, jadi typecheck di checkout segar
+      # tanpa build akan gagal.
       - name: Build
         run: bun run build
         env:
@@ -41,3 +41,6 @@ jobs:
           SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ci-dummy
+
+      - name: Typecheck
+        run: bun run typecheck
