@@ -8,6 +8,8 @@
  * yang sebelumnya tersebar di route upload dan chat.
  */
 
+import { isSafeStoragePath } from "@/lib/validation";
+
 export const CHAT_IMAGES_BUCKET = "chat-images";
 
 export function getSupabaseStorageConfig() {
@@ -32,6 +34,7 @@ export async function signStoragePath(
   storagePath: string,
   expiresInSeconds: number = DEFAULT_EXPIRES_IN_SECONDS
 ): Promise<string | null> {
+  if (!isSafeStoragePath(storagePath)) return null;
   const cached = signedUrlCache.get(storagePath);
   if (cached && cached.validUntil > Date.now()) return cached.url;
 
@@ -79,6 +82,7 @@ export type DownloadedImage = { mimeType: string; base64: string };
 export async function downloadStorageImage(
   storagePath: string
 ): Promise<DownloadedImage | null> {
+  if (!isSafeStoragePath(storagePath)) return null;
   const cfg = getSupabaseStorageConfig();
   if (!cfg) return null;
 

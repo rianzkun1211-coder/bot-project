@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { getClientIp, loginRateLimiter } from "@/lib/rate-limit";
 
 const COOKIE_NAME = "laura_auth";
 
@@ -27,9 +28,29 @@ export async function POST(req: Request) {
       );
     }
 
-    if (typeof pin !== "string" || !safeEqual(pin.trim(), expectedPin)) {
+    // Rate limit per IP: PIN pendek gampang di-brute-force kalau
+    // percobaan salah tidak dibatasi.
+    const clientIp = getClientIp(req);
+    const decision = loginRateLimiter.check(clientIp);
+    if (!decision.allowed) {
+      return NextResponse.json(
+        { error: "Terlalu banyak percobaan login. Coba lagi nanti." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(decision.retryAfterSeconds) },
+        }
+      );
+    }
+
+    if (
+      typeof pin !== "string" ||
+      pin.length > 128 ||
+      !safeEqual(pin.trim(), expectedPin)
+    ) {
+      loginRateLimiter.recordFailure(clientIp);
       return NextResponse.json({ error: "PIN salah." }, { status: 401 });
     }
+    loginRateLimiter.reset(clientIp);
 
     const exp = Date.now() + 1000 * 60 * 60 * 24 * 14; // 14 hari
     const payload = `v1.${exp}`;

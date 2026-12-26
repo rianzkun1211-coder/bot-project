@@ -6,6 +6,10 @@ import {
   getSupabaseStorageConfig,
   signStoragePath,
 } from "@/lib/storage";
+import {
+  isUuid,
+  MAX_IMAGE_DATA_URL_CHARS,
+} from "@/lib/validation";
 
 function parseBase64Image(dataUrl: string): { mimeType: string; buffer: Buffer } | null {
   const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
@@ -27,10 +31,17 @@ export async function POST(req: Request) {
     }
 
     const { sessionId, imageData } = await req.json();
-    if (!sessionId || typeof imageData !== "string") {
+    if (!isUuid(sessionId) || typeof imageData !== "string") {
       return NextResponse.json(
         { error: "sessionId dan imageData wajib diisi." },
         { status: 400 }
+      );
+    }
+
+    if (imageData.length > MAX_IMAGE_DATA_URL_CHARS) {
+      return NextResponse.json(
+        { error: "Gambar terlalu besar." },
+        { status: 413 }
       );
     }
 

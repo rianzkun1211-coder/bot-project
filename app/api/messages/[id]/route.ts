@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { pool } from "@/lib/db";
 import { SYSTEM_PROMPT_COMPACT as SYSTEM_PROMPT } from "@/lib/prompts/laura"
 import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
+import { isUuid, MAX_MESSAGE_CHARS } from "@/lib/validation";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -15,7 +16,7 @@ export async function DELETE(req: Request, context: RouteContext) {
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get("sessionId");
 
-    if (!id || !sessionId) {
+    if (!id || !isUuid(sessionId)) {
       return Response.json(
         { error: "id dan sessionId wajib diisi." },
         { status: 400 }
@@ -46,10 +47,17 @@ export async function PATCH(req: Request, context: RouteContext) {
     const { id } = await context.params;
     const { sessionId, content } = await req.json();
 
-    if (!id || !sessionId || typeof content !== "string" || !content.trim()) {
+    if (!id || !isUuid(sessionId) || typeof content !== "string" || !content.trim()) {
       return Response.json(
         { error: "id, sessionId, dan content wajib diisi." },
         { status: 400 }
+      );
+    }
+
+    if (content.length > MAX_MESSAGE_CHARS) {
+      return Response.json(
+        { error: `Pesan terlalu panjang (maksimal ${MAX_MESSAGE_CHARS} karakter).` },
+        { status: 413 }
       );
     }
 

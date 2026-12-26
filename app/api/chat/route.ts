@@ -11,6 +11,12 @@ import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
 import { extractAndSaveUserMemories } from "@/lib/memory-extractor";
 import { downloadStorageImage } from "@/lib/storage";
 import {
+  isStoragePathForSession,
+  isUuid,
+  MAX_IMAGE_DATA_URL_CHARS,
+  MAX_MESSAGE_CHARS,
+} from "@/lib/validation";
+import {
   buildSummaryContext,
   getSessionSummary,
   maybeUpdateSessionSummary,
@@ -22,6 +28,7 @@ type ParsedImage = { mimeType: string; base64: string };
 
 function parseImageDataUrl(dataUrl: unknown): ParsedImage | null {
   if (typeof dataUrl !== "string") return null;
+  if (dataUrl.length > MAX_IMAGE_DATA_URL_CHARS) return null;
   const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
   if (!match) return null;
   const mimeType =
@@ -34,9 +41,40 @@ export async function POST(req: Request) {
     const { sessionId, message, imageData, storagePath, retry, retryMessageId } =
       await req.json();
 
-    if (!sessionId) {
+    if (!isUuid(sessionId)) {
       return Response.json(
-        { error: "sessionId dan message atau gambar wajib diisi." },
+        { error: "sessionId tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    if (typeof message === "string" && message.length > MAX_MESSAGE_CHARS) {
+      return Response.json(
+        { error: `Pesan terlalu panjang (maksimal ${MAX_MESSAGE_CHARS} karakter).` },
+        { status: 413 }
+      );
+    }
+
+    if (
+      typeof imageData === "string" &&
+      imageData.length > MAX_IMAGE_DATA_URL_CHARS
+    ) {
+      return Response.json(
+        { error: "Gambar terlalu besar." },
+        { status: 413 }
+      );
+    }
+
+    // storagePath dari client hanya boleh menunjuk folder sesi ini
+    // sendiri; selain itu tolak, jangan diam-diam diunduh.
+    if (
+      storagePath !== undefined &&
+      storagePath !== null &&
+      storagePath !== "" &&
+      !isStoragePathForSession(storagePath, sessionId)
+    ) {
+      return Response.json(
+        { error: "storagePath tidak valid untuk sesi ini." },
         { status: 400 }
       );
     }
