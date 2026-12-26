@@ -1,5 +1,6 @@
 import { ai, GEMINI_MODEL } from "@/lib/ai";
 import { pool } from "@/lib/db";
+import { shouldExtractMemory } from "@/lib/memory-policy";
 
 
 type ExtractedFact = {
@@ -13,7 +14,7 @@ export async function extractAndSaveUserMemories(params: {
   assistantReply: string;
 }): Promise<void> {
   const trimmed = params.userText.trim();
-  if (trimmed.length < 8) return;
+  if (!shouldExtractMemory(trimmed)) return;
 
   try {
     const prompt = `Ekstrak fakta personal baru/stabil tentang user dari percakapan ini (hobi, rencana, preferensi, kondisi kerja/kuliah, tokoh/game favorit). Jangan simpan sapaan kosong atau emosi sesaat. Balas HANYA JSON array maksimal 3 item: [{"category":"...","key":"...","content":"..."}]. Kalau tidak ada, balas [].

@@ -33,7 +33,7 @@ export async function getUserMemoryContext(limit = 30): Promise<string> {
     const { rows } = await pool.query(
       `SELECT category, key, content
        FROM user_memories
-       ORDER BY category, key
+       ORDER BY updated_at DESC
        LIMIT $1`,
       [limit]
     );

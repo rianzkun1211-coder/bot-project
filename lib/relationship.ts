@@ -1,6 +1,11 @@
 import { pool } from "@/lib/db";
 import { buildMoodContext, computeAutoMood } from "@/lib/mood";
 import { getWibHour, hoursBetween } from "@/lib/time";
+import {
+  computeClosenessDelta,
+  detectSignals,
+  nextMood,
+} from "@/lib/relationship-logic";
 
 // Tetap di-re-export supaya import lama dari "@/lib/relationship" tidak pecah.
 // Implementasi aslinya sekarang di lib/mood.ts (murni, aman untuk client).
@@ -56,10 +61,14 @@ export function buildRelationshipContext(
   now: Date = new Date()
 ): string {
   const toneHint =
-    state.closeness >= 60
+    state.closeness >= 85
+      ? "Sudah sangat dekat; gengsi tinggal formalitas, kepedulianmu gampang sekali bocor."
+      : state.closeness >= 60
       ? "Lebih luwes dan gampang keceplosan peduli, tapi gengsi tsundere tetap ada."
-      : state.closeness >= 25
+      : state.closeness >= 35
       ? "Sudah cukup akrab; ketus di luar, tapi mulai nyaman menimpali."
+      : state.closeness >= 15
+      ? "Mulai cair sedikit; masih gengsi, tapi tidak sekaku dulu."
       : "Masih jaga jarak dan gengsi tinggi; agak kaku kalau dipuji.";
 
   const autoMood = computeAutoMood(
@@ -81,24 +90,25 @@ export async function updateRelationshipAfterTurn(params: {
   userText: string;
   hasImage: boolean;
   lastInteractionAt: string;
+  closeness: number;
+  mood: string;
 }): Promise<void> {
   try {
-    const elapsedHours =
-      (Date.now() - new Date(params.lastInteractionAt).getTime()) / 3600000;
-    const isLongGap = elapsedHours >= 24;
-    const text = params.userText.toLowerCase();
-
-    let delta = 1;
-    if (params.hasImage) delta += 1;
-    if (text.length > 120) delta += 1;
-    if (isLongGap) delta -= 2;
-
-    const nextMood =
-      text.includes("capek") || text.includes("sedih") || text.includes("gagal")
-        ? "tsundere_attentive"
-        : isLongGap
-        ? "tsundere_sulky"
-        : "tsundere_guarded";
+    const gapHours = hoursBetween(params.lastInteractionAt);
+    const signals = detectSignals(params.userText);
+    const delta = computeClosenessDelta({
+      closeness: params.closeness,
+      userText: params.userText,
+      hasImage: params.hasImage,
+      gapHours,
+      signals,
+    });
+    const mood = nextMood({
+      current: params.mood,
+      closeness: params.closeness + delta,
+      gapHours,
+      signals,
+    });
 
     await pool.query(
       `update relationship_state
@@ -107,7 +117,7 @@ export async function updateRelationshipAfterTurn(params: {
            last_interaction_at = now(),
            updated_at = now()
        where id = 'default'`,
-      [delta, nextMood]
+      [delta, mood]
     );
   } catch (err) {
     console.error("Failed to update relationship_state:", err);

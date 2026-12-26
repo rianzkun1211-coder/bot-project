@@ -28,7 +28,9 @@ export function buildMoodContext(mood: string): string {
 
 const MOOD_LABELS: Record<string, string> = {
   tsundere_guarded: "Jaga jarak",
+  tsundere_warming: "Mulai cair",
   tsundere_attentive: "Diam-diam perhatian",
+  tsundere_fond: "Mulai lembut",
   tsundere_sulky: "Ngambek tipis",
 };
 

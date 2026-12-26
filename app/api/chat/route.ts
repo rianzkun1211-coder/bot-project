@@ -315,6 +315,8 @@ export async function POST(req: Request) {
               userText: cleanMessage,
               hasImage: Boolean(parsedImage),
               lastInteractionAt: relState.lastInteractionAt,
+              closeness: relState.closeness,
+              mood: relState.mood,
             });
           }
 
