@@ -39,10 +39,11 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/api/auth/login") ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/api/auth/login" ||
     pathname.startsWith("/api/cron/") ||
-    pathname.startsWith("/_next") ||
+    pathname.startsWith("/_next/") ||
     pathname === "/favicon.ico"
   ) {
     return NextResponse.next();

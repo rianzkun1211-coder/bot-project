@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test
+        run: bun test
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      # Build dengan env dummy: membuktikan app ter-compile tanpa
+      # menyentuh database/produksi sungguhan.
+      - name: Build
+        run: bun run build
+        env:
+          APP_ACCESS_KEY: ci-dummy
+          AUTH_COOKIE_SECRET: ci-dummy-secret
+          CRON_SECRET: ci-dummy
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          GEMINI_API_KEY: ci-dummy
+          SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ci-dummy
