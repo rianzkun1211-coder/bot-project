@@ -1,10 +1,9 @@
-import { GoogleGenAI } from "@google/genai";
+import { ai, GEMINI_MODEL } from "@/lib/ai";
 import { pool } from "@/lib/db";
 import { SYSTEM_PROMPT_COMPACT as SYSTEM_PROMPT } from "@/lib/prompts/laura"
 import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
 import { isUuid, MAX_MESSAGE_CHARS } from "@/lib/validation";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -143,7 +142,7 @@ export async function PATCH(req: Request, context: RouteContext) {
     const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}`;
 
     const stream = await ai.models.generateContentStream({
-      model: "gemini-3.5-flash-lite",
+      model: GEMINI_MODEL,
       contents,
       config: {
         systemInstruction,

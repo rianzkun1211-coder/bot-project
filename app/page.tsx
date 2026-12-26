@@ -3,32 +3,11 @@
 import { useState, useRef, useEffect, FormEvent, ChangeEvent } from "react";
 import "./globals.css";
 import { ChatShell } from "@/components/chat/ChatShell";
-import { renderInlineMarkdown } from "@/lib/formatMessage";
-
-type Message = {
-  id?: string;
-  role: "user" | "assistant";
-  content: string;
-  imageUrl?: string;
-  createdAt?: string;
-  isProactive?: boolean;
-  failed?: boolean;
-};
-
-function formatTimeWib(iso?: string) {
-  if (!iso) return "";
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(iso));
-}
-
-type RelationshipBadge = {
-  closeness: number;
-  mood: string;
-};
+import { ChatInput } from "@/components/chat/ChatInput";
+import { MessageList } from "@/components/chat/MessageList";
+import type { Message, RelationshipBadge, VisibleItem } from "@/components/chat/types";
+import { compressImageFile } from "@/lib/image";
+import { getWibDateKey } from "@/lib/time";
 
 export default function Home() {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -48,8 +27,6 @@ export default function Home() {
   const [pendingImage, setPendingImage] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   async function loadRelationshipState() {
     try {
@@ -62,35 +39,6 @@ export default function Home() {
     } catch {
       // Abaikan kalau gagal
     }
-  }
-
-  // Logika untuk waktu
-  const WIB_TZ = "Asia/Jakarta";
-
-  function getWibDateKey(iso: string) {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: WIB_TZ,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date(iso));
-  }
-
-  function formatDayDivider(iso: string, now = new Date()) {
-    const targetKey = getWibDateKey(iso);
-    const todayKey = getWibDateKey(now.toISOString());
-    const yesterday = new Date(now.getTime() - 86_400_000);
-    const yesterdayKey = getWibDateKey(yesterday.toISOString());
-
-    if (targetKey === todayKey) return "Hari ini";
-    if (targetKey === yesterdayKey) return "Kemarin";
-
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: WIB_TZ,
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(iso));
   }
 
   useEffect(() => {
@@ -164,55 +112,6 @@ export default function Home() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, searchQuery]);
-
-  function resizeTextarea() {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-  }
-
-  const [isDesktopInput, setIsDesktopInput] = useState(true);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const update = () => setIsDesktopInput(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-
-  async function compressImageFile(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxSide = 1024;
-          let { width, height } = img;
-          if (width > height && width > maxSide) {
-            height = Math.round((height * maxSide) / width);
-            width = maxSide;
-          } else if (height >= width && height > maxSide) {
-            width = Math.round((width * maxSide) / height);
-            height = maxSide;
-          }
-
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return reject(new Error("Canvas tidak tersedia"));
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", 0.78));
-        };
-        img.onerror = reject;
-        img.src = String(reader.result);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
 
   async function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -321,9 +220,6 @@ export default function Home() {
     setInput("");
     setPendingImage(null);
     setOpenMenuIndex(null);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-    }
     setLoading(true);
 
     try {
@@ -551,11 +447,7 @@ export default function Home() {
         .filter(({ msg }) => msg.content.toLowerCase().includes(normalizedQuery))
     : messages.map((msg, originalIndex) => ({ msg, originalIndex }));
 
-  const visibleItems: Array<{
-    msg: Message;
-    originalIndex: number;
-    showDivider: boolean;
-  }> = [];
+  const visibleItems: VisibleItem[] = [];
   let prevDateKey: string | null = null;
   for (const item of visibleMessages) {
     const dateKey = item.msg.createdAt ? getWibDateKey(item.msg.createdAt) : null;
@@ -581,267 +473,55 @@ export default function Home() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari kata kunci di riwayat..."
                 className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
-                />
+              />
               {searchQuery && (
-      <button
-        type="button"
-        onClick={() => setSearchQuery("")}
-        className="px-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-        Hapus
-      </button>
-    )}
-            </div>
-          </div>
-
-          <div className="relative z-0 flex-1 min-h-0 overflow-y-auto p-4">
-            <div className="mx-auto w-full max-w-2xl space-y-3">
-              {visibleMessages.length === 0 && (
-      <p className="mt-10 text-center text-sm text-[var(--text-muted)]">
-        {normalizedQuery
-        ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
-        : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."}
-      </p>
-    )}
-
-              {visibleItems.map(({ msg, originalIndex, showDivider }) => (
-      <div key={msg.id ?? originalIndex} className="space-y-2">
-        {showDivider && msg.createdAt && (
-        <div className="my-2 flex justify-center">
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/90 px-3 py-0.5 text-[11px] text-[var(--text-secondary)]">
-            {formatDayDivider(msg.createdAt)}
-          </span>
-        </div>
-      )}
-
-                <div
-                  className={`flex ${
-                    msg.role === "user" ? "justify-end" : "justify-start"
-                  }`}
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="px-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
-                  <div
-                    className={`group relative max-w-[80%] break-words rounded-2xl px-3.5 py-2 text-sm ${
-                      msg.role === "user"
-                        ? "bg-gradient-to-br from-[#4f52e8] to-[#6d4aff] text-white shadow-[0_8px_24px_var(--accent-glow)]"
-                        : "border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {msg.role === "assistant" && msg.isProactive && (
-                      <div className="mb-1">
-                        <span className="inline-block rounded-full border border-violet-400/30 bg-violet-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-200">
-                          Proaktif
-                        </span>
-                      </div>
-                    )}
-
-                    {msg.imageUrl && (
-                      <img
-                        src={msg.imageUrl}
-                        alt="Lampiran"
-                        className="mb-2 max-h-60 rounded-lg object-cover"
-                      />
-                    )}
-
-                    {editingIndex === originalIndex ? (
-                      <div className="min-w-[220px] space-y-2">
-                        <textarea
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          rows={3}
-                          enterKeyHint="enter"
-                          className="w-full resize-none rounded-lg border border-indigo-300/40 bg-[#1a1640]/80 p-2 text-sm text-white focus:outline-none"
-                        />
-                        <div className="flex justify-end gap-2 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => setEditingIndex(null)}
-                            className="text-indigo-100/80 hover:text-white"
-                          >
-                            Batal
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => saveEditedMessage(originalIndex)}
-                            className="rounded bg-white px-2.5 py-1 font-medium text-[#4f52e8]"
-                          >
-                            Simpan {"&"} Refresh
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="whitespace-pre-wrap leading-relaxed">
-                        {msg.content
-                          ? renderInlineMarkdown(msg.content)
-                          : loading && originalIndex === messages.length - 1
-                          ? "..."
-                          : ""}
-                      </p>
-                    )}
-
-                    {msg.role === "assistant" && msg.failed && !loading && (
-                      <div className="mt-2 flex items-center gap-3 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => handleRetryFailed(originalIndex)}
-                          className="text-amber-300 underline hover:text-amber-200"
-                        >
-                          Coba lagi
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMessage(originalIndex)}
-                          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        >
-                          Hapus error
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="mt-1.5 flex items-center justify-end gap-2 text-[11px] opacity-75 transition-opacity group-hover:opacity-100">
-                      {msg.createdAt && (
-                        <span className="text-[10px] opacity-80 tabular-nums">
-                          {formatTimeWib(msg.createdAt)}
-                        </span>
-                      )}
-
-                      {msg.role === "assistant" && msg.content && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(msg.content, originalIndex)}
-                          className="rounded px-1 py-0.5 text-[var(--text-secondary)] hover:bg-white/10 hover:text-white"
-                        >
-                          {copiedIndex === originalIndex ? "Tersalin" : "Salin"}
-                        </button>
-                      )}
-
-                      {!loading && editingIndex !== originalIndex && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenMenuIndex((prev) =>
-                              prev === originalIndex ? null : originalIndex
-                            )
-                          }
-                          aria-label="Opsi pesan"
-                          className="px-1 text-xs leading-none opacity-75 hover:opacity-100"
-                        >
-                          ⋮
-                        </button>
-                      )}
-                    </div>
-
-                    {openMenuIndex === originalIndex && (
-                      <div
-                        className={`absolute z-20 mt-1 w-32 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 text-xs text-[var(--text-primary)] shadow-lg ${
-                          msg.role === "user" ? "right-2" : "left-2"
-                        }`}
-                      >
-                        {msg.role === "user" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              startEditMessage(originalIndex, msg.content)
-                            }
-                            className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-card-hover)]"
-                          >
-                            Edit pesan
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMessage(originalIndex)}
-                          className="w-full px-3 py-1.5 text-left text-red-400 hover:bg-[var(--bg-card-hover)]"
-                        >
-                          Hapus pesan
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              ))}
-
-              <div ref={bottomRef} />
+                  Hapus
+                </button>
+              )}
             </div>
           </div>
 
-      {pendingImage && (
-      <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-input)]/80 px-3 py-2">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
-          <img
-            src={pendingImage}
-            alt="Preview"
-            className="h-14 w-14 rounded-lg border border-[var(--border-subtle)] object-cover"
-            />
-          <span className="flex-1 text-xs text-[var(--text-secondary)]">
-            Foto siap dikirim
-          </span>
-          <button
-            type="button"
-            onClick={() => setPendingImage(null)}
-            className="text-xs text-red-400 hover:text-red-300"
-            >
-            Hapus
-          </button>
-        </div>
-      </div>
-    )}
+          <MessageList
+            items={visibleItems}
+            totalMessages={messages.length}
+            loading={loading}
+            emptyLabel={
+              normalizedQuery
+                ? `Tidak ada pesan yang cocok dengan "${searchQuery}".`
+                : "Belum ada obrolan. Ketik sesuatu buat mulai ngobrol."
+            }
+            editingIndex={editingIndex}
+            editingText={editingText}
+            onEditingTextChange={setEditingText}
+            onCancelEdit={() => setEditingIndex(null)}
+            onSaveEdit={saveEditedMessage}
+            copiedIndex={copiedIndex}
+            openMenuIndex={openMenuIndex}
+            onToggleMenu={(index) =>
+              setOpenMenuIndex((prev) => (prev === index ? null : index))
+            }
+            onCopy={handleCopy}
+            onRetry={handleRetryFailed}
+            onDelete={handleDeleteMessage}
+            onStartEdit={startEditMessage}
+            bottomRef={bottomRef}
+          />
 
-          <form
+          <ChatInput
+            input={input}
+            onInputChange={setInput}
+            pendingImage={pendingImage}
+            onClearPendingImage={() => setPendingImage(null)}
+            loading={loading}
+            sessionId={sessionId}
             onSubmit={handleSubmit}
-            className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 p-3"
-          >
-            <div className="mx-auto flex w-full max-w-2xl items-end gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={loading || !sessionId}
-              onClick={() => fileInputRef.current?.click()}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-sm text-[var(--text-primary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-hover)] disabled:opacity-50"
-              title="Tambah foto"
-            >
-              Foto
-            </button>
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              enterKeyHint={isDesktopInput ? "enter" : "send"}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                resizeTextarea();
-              }}
-              onKeyDown={(e) => {
-                if (
-                  isDesktopInput &&
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing
-                ) {
-                  e.preventDefault();
-                  if (!loading && sessionId && (input.trim() || pendingImage)) {
-                    e.currentTarget.form?.requestSubmit();
-                  }
-                }
-              }}
-              placeholder="Ketik atau tulis pesan disini..."
-              className="max-h-32 flex-1 resize-none overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={loading || !sessionId || (!input.trim() && !pendingImage)}
-              className="shrink-0 rounded-xl bg-gradient-to-r from-[#5b5ce6] to-[#7c4dff] px-4 py-2 text-sm font-medium text-white shadow-[0_6px_20px_var(--accent-glow)] transition hover:brightness-110 disabled:opacity-45"
-            >
-              Kirim
-            </button>
-            </div>
-          </form>
+            onImageChange={handleImageChange}
+          />
         </div>
       </div>
     </ChatShell>

@@ -1,5 +1,5 @@
+import { ai, GEMINI_MODEL } from "@/lib/ai";
 import { after } from "next/server";
-import { GoogleGenAI } from "@google/genai";
 import { pool } from "@/lib/db";
 import {
   getRelationshipState,
@@ -22,7 +22,6 @@ import {
   maybeUpdateSessionSummary,
 } from "@/lib/summary";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 type ParsedImage = { mimeType: string; base64: string };
 
@@ -259,7 +258,7 @@ export async function POST(req: Request) {
     const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}`;
 
     const stream = await ai.models.generateContentStream({
-      model: "gemini-3.5-flash-lite",
+      model: GEMINI_MODEL,
       contents,
       config: {
         systemInstruction,

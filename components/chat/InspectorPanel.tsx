@@ -23,40 +23,55 @@ export function InspectorPanel({
   refreshKey = 0,
   onClose,
 }: InspectorPanelProps) {
-  const [stateData, setStateData] = useState<{
+  const [fetchedState, setFetchedState] = useState<{
     closeness: number;
     mood: string;
     summary?: string | null;
-  } | null>(relationship ?? null);
+  } | null>(null);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // closeness/mood dari prop relationship selalu paling segar (page
+  // me-refresh-nya tiap selesai chat); summary hanya ada dari fetch.
+  // Digabung saat render, bukan disinkronkan lewat effect.
+  const stateData = relationship
+    ? {
+        closeness: relationship.closeness,
+        mood: relationship.mood,
+        summary: fetchedState?.summary ?? null,
+      }
+    : fetchedState;
+
+  async function fetchInspector() {
+    const stateRes = await fetch("/api/state");
+    if (stateRes.ok) {
+      const data = await stateRes.json();
+      setFetchedState({
+        closeness: typeof data?.closeness === "number" ? data.closeness : 0,
+        mood: typeof data?.mood === "string" ? data.mood : "netral",
+        summary: typeof data?.summary === "string" ? data.summary : null,
+      });
+    }
+
+    const memUrl = sessionId
+      ? `/api/memories?sessionId=${encodeURIComponent(sessionId)}`
+      : "/api/memories";
+    const memRes = await fetch(memUrl);
+    if (memRes.ok) {
+      const memJson = await memRes.json();
+      const list = Array.isArray(memJson)
+        ? memJson
+        : Array.isArray(memJson?.memories)
+          ? memJson.memories
+          : [];
+      setMemories(list);
+    }
+  }
 
   async function loadInspector() {
     setLoading(true);
     try {
-      const stateRes = await fetch("/api/state");
-      if (stateRes.ok) {
-        const data = await stateRes.json();
-        setStateData({
-          closeness: typeof data?.closeness === "number" ? data.closeness : 0,
-          mood: typeof data?.mood === "string" ? data.mood : "netral",
-          summary: typeof data?.summary === "string" ? data.summary : null,
-        });
-      }
-
-      const memUrl = sessionId
-        ? `/api/memories?sessionId=${encodeURIComponent(sessionId)}`
-        : "/api/memories";
-      const memRes = await fetch(memUrl);
-      if (memRes.ok) {
-        const memJson = await memRes.json();
-        const list = Array.isArray(memJson)
-          ? memJson
-          : Array.isArray(memJson?.memories)
-          ? memJson.memories
-          : [];
-        setMemories(list);
-      }
+      await fetchInspector();
     } catch {
       // Abaikan jika endpoint opsional belum tersedia
     } finally {
@@ -65,18 +80,21 @@ export function InspectorPanel({
   }
 
   useEffect(() => {
-    void loadInspector();
+    let active = true;
+    (async () => {
+      try {
+        if (active) await fetchInspector();
+      } catch {
+        // Abaikan jika endpoint opsional belum tersedia
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // fetchInspector membaca sessionId; refreshKey memicu muat ulang
+    // tiap jumlah pesan berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, refreshKey]);
-
-  useEffect(() => {
-    if (relationship) {
-      setStateData((prev) => ({
-        closeness: relationship.closeness,
-        mood: relationship.mood,
-        summary: prev?.summary ?? null,
-      }));
-    }
-  }, [relationship]);
 
   return (
     <div className="flex h-full flex-col">

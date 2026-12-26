@@ -1,5 +1,5 @@
+import { ai, GEMINI_MODEL } from "@/lib/ai";
 import { NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
 import { pool } from "@/lib/db";
 import {
   getRelationshipState,
@@ -15,7 +15,6 @@ import {
 import { getWibParts, hoursBetween, startOfWibDay } from "@/lib/time";
 import { buildSummaryContext, getSessionSummary } from "@/lib/summary";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 /**
  * Endpoint pesan proaktif.
@@ -188,7 +187,7 @@ export async function GET(req: Request) {
       ].join("\n");
 
       const aiRes = await ai.models.generateContent({
-        model: "gemini-3.5-flash-lite",
+        model: GEMINI_MODEL,
         contents: prompt,
         config: {
           systemInstruction,

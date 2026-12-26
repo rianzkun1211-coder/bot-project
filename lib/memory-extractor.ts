@@ -1,7 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
+import { ai, GEMINI_MODEL } from "@/lib/ai";
 import { pool } from "@/lib/db";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 type ExtractedFact = {
   category: string;
@@ -23,7 +22,7 @@ User: ${trimmed}
 Laura: ${params.assistantReply.slice(0, 500)}`;
 
     const res = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         temperature: 0.2,

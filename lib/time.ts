@@ -53,3 +53,51 @@ export function startOfWibDay(date: Date = new Date()): Date {
 export function hoursBetween(from: Date | string, to: Date = new Date()): number {
   return (to.getTime() - new Date(from).getTime()) / 3_600_000;
 }
+
+/** "07.05" dalam WIB, untuk timestamp kecil di bubble chat. */
+export function formatTimeWib(iso?: string): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: WIB_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+/** Kunci tanggal kalender WIB ("2026-12-26") untuk pengelompokan hari. */
+export function getWibDateKey(iso: string): string {
+  return getWibParts(new Date(iso)).dateKey;
+}
+
+/** Label pemisah hari di riwayat chat: "Hari ini", "Kemarin", atau tanggal. */
+export function formatDayDivider(iso: string, now: Date = new Date()): string {
+  const targetKey = getWibDateKey(iso);
+  const todayKey = getWibDateKey(now.toISOString());
+  const yesterdayKey = getWibDateKey(
+    new Date(now.getTime() - 86_400_000).toISOString()
+  );
+
+  if (targetKey === todayKey) return "Hari ini";
+  if (targetKey === yesterdayKey) return "Kemarin";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: WIB_TIME_ZONE,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+/** Waktu sekarang lengkap dalam WIB, untuk konteks prompt Laura. */
+export function formatNowWibLong(now: Date = new Date()): string {
+  return now.toLocaleString("id-ID", {
+    timeZone: WIB_TIME_ZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

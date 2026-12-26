@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { formatNowWibLong } from "@/lib/time";
 
 export function formatTimeGap(lastCreatedAt: Date | string | null): string {
   if (!lastCreatedAt) return "Ini pesan pertama di sesi ini.";
@@ -17,15 +18,7 @@ export function formatTimeGap(lastCreatedAt: Date | string | null): string {
 export function buildTimeContext(
   lastUserMessageCreatedAt: Date | string | null
 ): string {
-  const nowWib = new Date().toLocaleString("id-ID", {
-    timeZone: "Asia/Jakarta",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const nowWib = formatNowWibLong();
 
   return `
 [Konteks Waktu]
