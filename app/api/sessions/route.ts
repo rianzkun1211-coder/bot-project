@@ -1,26 +1,55 @@
 import { pool } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { signStoragePath } from "@/lib/storage";
+import {
+  createSession,
+  getMostActiveSessionId,
+  listSessions,
+  sessionExists,
+} from "@/lib/sessions";
+import { isUuid } from "@/lib/validation";
 
-export async function GET() {
+/**
+ * GET /api/sessions                -> sesi paling baru beraktivitas + daftar sesi
+ * GET /api/sessions?sessionId=<id> -> sesi itu + daftar sesi
+ * POST /api/sessions               -> buat sesi baru
+ * DELETE /api/sessions?sessionId=<id>            -> kosongkan isi sesi (reset)
+ * DELETE /api/sessions?sessionId=<id>&mode=session -> hapus sesi sekalian
+ */
+export async function GET(req: Request) {
   try {
-    const sessionsRes = await pool.query(
-      "select id, title, created_at from sessions order by created_at desc limit 1"
-    );
+    const { searchParams } = new URL(req.url);
+    const requestedId = searchParams.get("sessionId");
 
-    let session = sessionsRes.rows[0];
-    if (!session) {
-      const created = await pool.query(
-        "insert into sessions (title) values ($1) returning id, title, created_at",
-        ["Curhat Bot"]
-      );
-      session = created.rows[0];
+    let sessionId: string | null = null;
+    if (requestedId) {
+      if (!isUuid(requestedId)) {
+        return NextResponse.json(
+          { error: "sessionId tidak valid." },
+          { status: 400 }
+        );
+      }
+      if (!(await sessionExists(requestedId))) {
+        return NextResponse.json(
+          { error: "Sesi tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+      sessionId = requestedId;
+    } else {
+      sessionId = await getMostActiveSessionId();
+      if (!sessionId) {
+        sessionId = await createSession("Curhat Bot");
+      }
     }
 
-    const messagesRes = await pool.query(
-      "select id, role, content, image_url, is_proactive, created_at from messages where session_id = $1 order by id asc",
-      [session.id]
-    );
+    const [messagesRes, sessions] = await Promise.all([
+      pool.query(
+        "select id, role, content, image_url, is_proactive, created_at from messages where session_id = $1 order by id asc",
+        [sessionId]
+      ),
+      listSessions(),
+    ]);
 
     // image_url di database adalah storage path, bukan URL siap pakai.
     // Tukar jadi signed URL supaya foto tetap tampil setelah reload,
@@ -42,10 +71,7 @@ export async function GET() {
       }))
     );
 
-    return NextResponse.json({
-      sessionId: session.id,
-      messages,
-    });
+    return NextResponse.json({ sessionId, messages, sessions });
   } catch (error) {
     console.error("Sessions GET error:", error);
     return NextResponse.json(
@@ -55,21 +81,45 @@ export async function GET() {
   }
 }
 
+export async function POST() {
+  try {
+    const sessionId = await createSession();
+    const sessions = await listSessions();
+    return NextResponse.json({ sessionId, messages: [], sessions });
+  } catch (error) {
+    console.error("Sessions POST error:", error);
+    return NextResponse.json(
+      { error: "Gagal membuat sesi baru." },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get("sessionId");
+    const mode = searchParams.get("mode");
 
-    if (!sessionId) {
+    if (!isUuid(sessionId)) {
       return NextResponse.json(
         { error: "sessionId wajib diisi." },
         { status: 400 }
       );
     }
 
-    await pool.query("delete from messages where session_id = $1", [
-      sessionId,
-    ]);
+    if (mode === "session") {
+      // Pesan ikut terhapus lewat foreign key cascade; hapus eksplisit
+      // juga supaya tetap benar kalau skema live tidak punya cascade.
+      await pool.query("delete from messages where session_id = $1", [
+        sessionId,
+      ]);
+      await pool.query("delete from sessions where id = $1", [sessionId]);
+    } else {
+      await pool.query("delete from messages where session_id = $1", [
+        sessionId,
+      ]);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {

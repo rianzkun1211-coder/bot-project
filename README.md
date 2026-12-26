@@ -98,6 +98,7 @@ server (env Vercel / `.env.local`), tidak pernah di kode client.
 | `lib/summary.ts` + `lib/summary-policy.ts` | Ringkasan sesi & kapan diperbarui |
 | `lib/memory-extractor.ts` | Ekstraksi fakta personal ke `user_memories` |
 | `lib/context.ts` | Konteks waktu WIB + injeksi memori user |
+| `lib/sessions.ts` | Query sesi: daftar, sesi teraktif, judul otomatis |
 | `lib/storage.ts` | Signed URL & download foto dari Supabase Storage |
 | `lib/time.ts` | Helper waktu WIB bersama |
 | `supabase/schema.sql` | Skema database lengkap, idempotent |
@@ -105,8 +106,10 @@ server (env Vercel / `.env.local`), tidak pernah di kode client.
 
 ## Catatan
 
-- "Sesi Baru" di sidebar sengaja belum di-wire; itu langkah terakhir
-  setelah bagian lain beres.
+- Banyak sesi: "Sesi Baru" di sidebar membuat sesi kosong, klik sesi
+  lain untuk berpindah, ikon tong sampah menghapus sesi. Judul sesi
+  otomatis diambil dari pesan pertama. Pesan proaktif dan ringkasan
+  Inspector mengikuti sesi yang terakhir beraktivitas / sedang dibuka.
 - Aturan proaktif semua terkumpul di `PROACTIVE_RULES`
   (`lib/proactive.ts`) — tuning frekuensi/nada cukup ubah angka di sana,
   lalu `bun test`.

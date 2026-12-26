@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquare, Plus, X } from "lucide-react";
+import { MessageSquare, Plus, Trash2, X } from "lucide-react";
+import { formatDayDivider, formatTimeWib } from "@/lib/time";
 
 interface SessionSummary {
   id: string;
@@ -14,6 +15,7 @@ interface SessionSidebarProps {
   sessionId?: string | null;
   onSelectSession?: (id: string) => void;
   onNewSession?: () => void;
+  onDeleteSession?: (id: string) => void;
   onClose?: () => void;
   refreshKey?: number;
 }
@@ -22,6 +24,7 @@ export function SessionSidebar({
   sessionId,
   onSelectSession,
   onNewSession,
+  onDeleteSession,
   onClose,
   refreshKey = 0,
 }: SessionSidebarProps) {
@@ -33,7 +36,11 @@ export function SessionSidebar({
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch("/api/sessions");
+        const res = await fetch(
+          sessionId
+            ? `/api/sessions?sessionId=${encodeURIComponent(sessionId)}`
+            : "/api/sessions"
+        );
         if (!res.ok || !active) return;
         const data = await res.json();
 
@@ -45,7 +52,7 @@ export function SessionSidebar({
           setSessions([
             {
               id: String(data.sessionId),
-              title: "Sesi Aktif",
+              title: "Sesi aktif",
               preview:
                 Array.isArray(data.messages) && data.messages.length > 0
                 ? String(data.messages[data.messages.length - 1]?.content ?? "")
@@ -123,7 +130,7 @@ export function SessionSidebar({
           (sessionId && item.id === sessionId) || (!sessionId && idx === 0)
         );
         return (
-          <li key={item.id}>
+          <li key={item.id} className="group relative">
             <button
               type="button"
               onClick={() => onSelectSession?.(item.id)}
@@ -144,11 +151,27 @@ export function SessionSidebar({
               )}
               </div>
               {item.preview && (
-                <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                <p className="mt-0.5 truncate pr-6 text-[11px] text-[var(--text-muted)]">
                   {item.preview}
                 </p>
               )}
+              {item.updatedAt && (
+                <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                  {formatDayDivider(item.updatedAt)} · {formatTimeWib(item.updatedAt)}
+                </p>
+              )}
             </button>
+            {onDeleteSession && (
+              <button
+                type="button"
+                aria-label="Hapus sesi"
+                title="Hapus sesi"
+                onClick={() => onDeleteSession(item.id)}
+                className="absolute bottom-2 right-2 rounded-md p-1 text-[var(--text-muted)] opacity-0 transition hover:bg-red-500/15 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
           </li>
         );
       })}

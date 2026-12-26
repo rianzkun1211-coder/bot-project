@@ -10,6 +10,7 @@ import { SYSTEM_PROMPT } from "@/lib/prompts/laura";
 import { buildTimeContext, getUserMemoryContext } from "@/lib/context";
 import { extractAndSaveUserMemories } from "@/lib/memory-extractor";
 import { downloadStorageImage } from "@/lib/storage";
+import { maybeAutoTitleSession } from "@/lib/sessions";
 import {
   isStoragePathForSession,
   isUuid,
@@ -165,6 +166,10 @@ export async function POST(req: Request) {
         [sessionId, dbContent, dbImageUrl]
       );
       userMessageId = insertedUser.rows[0]?.id;
+      // Sesi baru berjudul bawaan: ganti dengan potongan pesan pertama.
+      if (cleanMessage) {
+        await maybeAutoTitleSession(sessionId, cleanMessage);
+      }
     }
 
     // Pada retry, trigger pause tidak diterapkan ulang: pesan aslinya

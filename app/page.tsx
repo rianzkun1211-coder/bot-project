@@ -41,17 +41,79 @@ export default function Home() {
     }
   }
 
+  async function loadSession(targetId?: string) {
+    const url = targetId
+      ? `/api/sessions?sessionId=${encodeURIComponent(targetId)}`
+      : "/api/sessions";
+    const res = await fetch(url);
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) return false;
+    setSessionId(data.sessionId);
+    if (Array.isArray(data.messages)) {
+      setMessages(data.messages);
+    }
+    return true;
+  }
+
+  function resetChatUi() {
+    setSearchQuery("");
+    setEditingIndex(null);
+    setOpenMenuIndex(null);
+    setPendingImage(null);
+    setInput("");
+  }
+
+  async function handleSelectSession(id: string) {
+    if (loading || id === sessionId) return;
+    resetChatUi();
+    await loadSession(id);
+    await loadRelationshipState();
+  }
+
+  async function handleNewSession() {
+    if (loading) return;
+    try {
+      const res = await fetch("/api/sessions", { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.sessionId) return;
+      resetChatUi();
+      setSessionId(data.sessionId);
+      setMessages([]);
+    } catch {
+      // Biarkan sesi sekarang kalau gagal membuat sesi baru
+    }
+  }
+
+  async function handleDeleteSession(id: string) {
+    if (loading) return;
+    if (!window.confirm("Hapus sesi ini beserta seluruh isinya?")) return;
+    try {
+      await fetch(
+        `/api/sessions?sessionId=${encodeURIComponent(id)}&mode=session`,
+        { method: "DELETE" }
+      );
+    } catch {
+      // Tetap lanjut memuat ulang daftar sesi di bawah
+    }
+    resetChatUi();
+    if (id === sessionId) {
+      // Sesi aktif terhapus: pindah ke sesi paling baru beraktivitas
+      // (atau sesi pertama yang dibuat server kalau sudah tidak ada).
+      setSessionId(null);
+      setMessages([]);
+      await loadSession();
+    } else {
+      // Paksa sidebar memuat ulang daftarnya.
+      await loadSession(sessionId ?? undefined);
+    }
+    await loadRelationshipState();
+  }
+
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const res = await fetch("/api/sessions");
-        const data = await res.json();
-        if (!res.ok || !active) return;
-        setSessionId(data.sessionId);
-        if (Array.isArray(data.messages)) {
-          setMessages(data.messages);
-        }
+        if (active) await loadSession();
       } catch {
         // Biarkan kosong jika gagal memuat awal
       }
@@ -66,11 +128,14 @@ export default function Home() {
 
   useEffect(() => {
     if (!sessionId) return;
+    const currentSessionId = sessionId;
 
     async function syncMessages() {
       if (loading || editingIndex !== null) return;
       try {
-        const res = await fetch("/api/sessions");
+        const res = await fetch(
+          `/api/sessions?sessionId=${encodeURIComponent(currentSessionId)}`
+        );
         if (!res.ok) return;
         const data = await res.json();
         if (!Array.isArray(data.messages)) return;
@@ -461,6 +526,9 @@ export default function Home() {
       sessionId={sessionId}
       relationship={relationship}
       onReset={handleReset}
+      onSelectSession={handleSelectSession}
+      onNewSession={handleNewSession}
+      onDeleteSession={handleDeleteSession}
       refreshKey={messages.length}
     >
       <div className="flex h-full flex-col overflow-hidden p-0 text-[var(--text-primary)]">

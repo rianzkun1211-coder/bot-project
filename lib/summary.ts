@@ -20,11 +20,16 @@ export async function getSessionSummary(
   }
 }
 
-/** Ringkasan sesi terbaru (yang dipakai Inspector, yang tidak tahu sessionId). */
+/** Ringkasan sesi paling baru beraktivitas (fallback Inspector). */
 export async function getLatestSessionSummary(): Promise<string | null> {
   try {
     const res = await pool.query(
-      "select summary from sessions order by created_at desc limit 1"
+      `select s.summary
+       from sessions s
+       left join messages m on m.session_id = s.id
+       group by s.id
+       order by coalesce(max(m.created_at), s.created_at) desc
+       limit 1`
     );
     const summary = res.rows[0]?.summary;
     return typeof summary === "string" && summary.trim() ? summary : null;

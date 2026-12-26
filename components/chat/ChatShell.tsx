@@ -10,6 +10,9 @@ interface ChatShellProps {
   sessionId?: string | null;
   relationship?: { closeness: number; mood: string } | null;
   onReset?: () => void;
+  onSelectSession?: (id: string) => void;
+  onNewSession?: () => void;
+  onDeleteSession?: (id: string) => void;
   refreshKey?: number;
 }
 
@@ -18,6 +21,9 @@ export function ChatShell({
   sessionId,
   relationship,
   onReset,
+  onSelectSession,
+  onNewSession,
+  onDeleteSession,
   refreshKey,
 }: ChatShellProps) {
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
@@ -39,7 +45,13 @@ export function ChatShell({
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(109,94,247,0.14),_var(--bg-shell)_60%)] text-[var(--text-primary)]">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
-        <SessionSidebar sessionId={sessionId} refreshKey={refreshKey} />
+        <SessionSidebar
+          sessionId={sessionId}
+          refreshKey={refreshKey}
+          onSelectSession={onSelectSession}
+          onNewSession={onNewSession}
+          onDeleteSession={onDeleteSession}
+        />
       </aside>
 
       {/* Mobile Left Drawer */}
@@ -53,6 +65,15 @@ export function ChatShell({
             <SessionSidebar
               sessionId={sessionId}
               refreshKey={refreshKey}
+              onSelectSession={(id) => {
+                setLeftDrawerOpen(false);
+                onSelectSession?.(id);
+              }}
+              onNewSession={() => {
+                setLeftDrawerOpen(false);
+                onNewSession?.();
+              }}
+              onDeleteSession={onDeleteSession}
               onClose={() => setLeftDrawerOpen(false)}
             />
           </aside>

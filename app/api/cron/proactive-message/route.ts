@@ -14,6 +14,7 @@ import {
 } from "@/lib/proactive";
 import { getWibParts, hoursBetween, startOfWibDay } from "@/lib/time";
 import { buildSummaryContext, getSessionSummary } from "@/lib/summary";
+import { getMostActiveSessionId } from "@/lib/sessions";
 
 
 /**
@@ -44,10 +45,9 @@ export async function GET(req: Request) {
     const now = new Date();
     const wib = getWibParts(now);
 
-    const sessionRes = await pool.query(
-      "select id from sessions order by created_at desc limit 1"
-    );
-    const sessionId = sessionRes.rows[0]?.id;
+    // Pesan proaktif masuk ke sesi yang terakhir beraktivitas,
+    // bukan sesi kosong yang baru dibuat.
+    const sessionId = await getMostActiveSessionId();
     if (!sessionId) {
       return NextResponse.json({ skipped: "no_session", dryRun });
     }

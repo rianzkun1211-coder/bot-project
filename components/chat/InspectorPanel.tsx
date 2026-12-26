@@ -43,7 +43,10 @@ export function InspectorPanel({
     : fetchedState;
 
   async function fetchInspector() {
-    const stateRes = await fetch("/api/state");
+    const stateUrl = sessionId
+      ? `/api/state?sessionId=${encodeURIComponent(sessionId)}`
+      : "/api/state";
+    const stateRes = await fetch(stateUrl);
     if (stateRes.ok) {
       const data = await stateRes.json();
       setFetchedState({
