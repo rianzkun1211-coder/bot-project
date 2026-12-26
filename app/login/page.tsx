@@ -42,11 +42,19 @@ export default function LoginPage() {
         onSubmit={handleSubmit}
         className="w-full max-w-sm border border-zinc-800 bg-zinc-900 rounded-xl p-5 space-y-4"
       >
-        <div>
-          <h1 className="text-base font-semibold">Ruang Laura</h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Masukkan PIN akses untuk masuk.
-          </p>
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/laura-avatar.jpg"
+            alt="Laura"
+            className="h-11 w-11 rounded-full object-cover ring-1 ring-zinc-700"
+          />
+          <div>
+            <h1 className="text-base font-semibold">Ruang Laura</h1>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Masukkan PIN akses untuk masuk.
+            </p>
+          </div>
         </div>
 
         <input

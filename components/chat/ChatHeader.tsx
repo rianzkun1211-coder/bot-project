@@ -34,8 +34,13 @@ export function ChatHeader({
         </button>
 
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5b5ce6]/35 to-[#a855f7]/35 text-sm font-semibold text-indigo-100 ring-1 ring-[var(--border-strong)] shadow-[0_0_14px_var(--accent-glow)]">
-            L
+          <div className="relative h-9 w-9 shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/laura-avatar.jpg"
+              alt="Laura"
+              className="h-9 w-9 rounded-full object-cover ring-1 ring-[var(--border-strong)] shadow-[0_0_14px_var(--accent-glow)]"
+            />
             <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[var(--bg-surface)]" />
           </div>
           <div className="min-w-0 leading-tight">

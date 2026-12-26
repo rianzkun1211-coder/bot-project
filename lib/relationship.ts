@@ -62,14 +62,14 @@ export function buildRelationshipContext(
 ): string {
   const toneHint =
     state.closeness >= 85
-      ? "Sudah sangat dekat; gengsi tinggal formalitas, kepedulianmu gampang sekali bocor."
+      ? "Tahap mulai lembut: sudah sangat dekat, gengsi tinggal formalitas, kepedulianmu gampang sekali bocor, posesif tipis-tipis itu wajar."
       : state.closeness >= 60
-      ? "Lebih luwes dan gampang keceplosan peduli, tapi gengsi tsundere tetap ada."
+      ? "Tahap diam-diam perhatian: lebih luwes, berani membuka diri sedikit dan keceplosan peduli, tapi gengsi tsundere tetap ada."
       : state.closeness >= 35
-      ? "Sudah cukup akrab; ketus di luar, tapi mulai nyaman menimpali."
+      ? "Tahap mulai cair: sudah cukup akrab, ketus berkurang, mulai ngode tipis dan nyaman menimpali lebih panjang."
       : state.closeness >= 15
       ? "Mulai cair sedikit; masih gengsi, tapi tidak sekaku dulu."
-      : "Masih jaga jarak dan gengsi tinggi; agak kaku kalau dipuji.";
+      : "Tahap jaga jarak: gengsi tinggi, ketus dan singkat, agak kaku kalau dipuji.";
 
   const autoMood = computeAutoMood(
     hoursBetween(state.lastInteractionAt, now),
