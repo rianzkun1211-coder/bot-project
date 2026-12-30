@@ -16,6 +16,8 @@ import {
   getPresence,
   type PresenceReplyMode,
 } from "@/lib/presence";
+import { buildWorldContext, parseLocationMarker } from "@/lib/world";
+import { getStoredLocation, saveLocation } from "@/lib/world-server";
 import {
   isStoragePathForSession,
   isUuid,
@@ -277,11 +279,13 @@ export async function POST(req: Request) {
       }
     );
 
-    const [relState, userContext, sessionSummary] = await Promise.all([
-      getRelationshipState(),
-      getUserMemoryContext(),
-      getSessionSummary(sessionId),
-    ]);
+    const [relState, userContext, sessionSummary, storedWorld] =
+      await Promise.all([
+        getRelationshipState(),
+        getUserMemoryContext(),
+        getSessionSummary(sessionId),
+        getStoredLocation().catch(() => ({ location: null, updatedAt: null })),
+      ]);
     // Pesan user barusan sudah tersimpan di atas, jadi penilaian pola
     // muncul kesiangan bisa melihatnya sebagai kemunculan hari ini,
     // dan hitungan pesan sejak tengah malam untuk pamit tidur
@@ -306,7 +310,11 @@ export async function POST(req: Request) {
     const presenceContext = replyMode
       ? buildPresenceReplyContext(replyMode, relState.closeness)
       : "";
-    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}${presenceContext}`;
+    const worldContext = buildWorldContext(
+      storedWorld.location,
+      storedWorld.updatedAt
+    );
+    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}${presenceContext}${worldContext}`;
 
     const stream = await ai.models.generateContentStream({
       model: GEMINI_MODEL,
@@ -345,11 +353,26 @@ export async function POST(req: Request) {
     const readable = new ReadableStream({
       async start(controller) {
         try {
+          // Tahan ekor stream supaya penanda lokasi tersembunyi tidak
+          // sempat tampil ke user sebelum bisa dibuang.
+          let held = "";
           for await (const chunk of stream) {
             if (chunk.text) {
               fullReply += chunk.text;
-              controller.enqueue(encoder.encode(chunk.text));
+              held += chunk.text;
+              if (held.length > 80) {
+                const flush = held.slice(0, held.length - 80);
+                held = held.slice(held.length - 80);
+                controller.enqueue(encoder.encode(flush));
+              }
             }
+          }
+          const { cleanText, location } = parseLocationMarker(fullReply);
+          const heldClean = parseLocationMarker(held).cleanText;
+          if (heldClean) controller.enqueue(encoder.encode(heldClean));
+          fullReply = cleanText;
+          if (location) {
+            await saveLocation(location).catch(() => undefined);
           }
 
           if (fullReply.trim()) {
