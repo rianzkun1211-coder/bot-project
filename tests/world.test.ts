@@ -10,9 +10,9 @@ import { getPresence } from "../lib/presence";
 describe("lokasi dunia Laura", () => {
   test("lokasi bawaan mengikuti jadwal", () => {
     const classTime = new Date("2026-12-28T14:00:00+07:00");
-    expect(defaultLocation(classTime, getPresence(classTime, false))).toBe("Kampus");
+    expect(defaultLocation(classTime, getPresence(classTime, false))).toBe("Kampus UNJ Rawamangun");
     const studyTime = new Date("2026-12-27T19:00:00+07:00");
-    expect(defaultLocation(studyTime, getPresence(studyTime, false))).toBe("Kos");
+    expect(defaultLocation(studyTime, getPresence(studyTime, false))).toBe("Kos di Rawamangun");
   });
 
   test("penanda lokasi dibaca dan dibuang dari teks", () => {
@@ -35,5 +35,8 @@ describe("lokasi dunia Laura", () => {
     const ctx = buildWorldContext("Kafe dekat kampus", now, now);
     expect(ctx).toContain("Kafe dekat kampus");
     expect(ctx).toContain("[[LOCATION:");
+    expect(ctx).toContain("Rawamangun");
+    expect(ctx).toContain("Koridor 9");
+    expect(ctx).toContain("Warung Pancong Yaya");
   });
 });
