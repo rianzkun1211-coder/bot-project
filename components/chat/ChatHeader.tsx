@@ -39,12 +39,15 @@ export function ChatHeader({
     };
   }, []);
 
-  const dotClass =
-    !presence || presence.status === "online"
+  // Indikator ala Discord: hijau online, merah DND saat sibuk
+  // (kuliah/belajar), abu-abu offline saat tidur.
+  const isBusy =
+    presence?.activity === "kuliah" || presence?.activity === "belajar";
+  const dotClass = isBusy
+    ? "bg-red-500"
+    : !presence || presence.status === "online"
       ? "bg-emerald-400"
-      : presence.status === "offline_soft"
-        ? "bg-amber-400"
-        : "bg-zinc-500";
+      : "bg-zinc-500";
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3 backdrop-blur-md sm:px-4">
@@ -66,7 +69,14 @@ export function ChatHeader({
               alt="Laura"
               className="h-9 w-9 rounded-full object-cover ring-1 ring-[var(--border-strong)] shadow-[0_0_14px_var(--accent-glow)]"
             />
-            <span className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ${dotClass} ring-2 ring-[var(--bg-surface)]`} />
+            <span
+              className={`absolute right-0 bottom-0 flex h-3 w-3 items-center justify-center rounded-full ${dotClass} ring-2 ring-[var(--bg-surface)]`}
+              aria-label={presence?.label ?? "Online"}
+            >
+              {isBusy ? (
+                <span className="h-[2.5px] w-[7px] rounded-full bg-white" />
+              ) : null}
+            </span>
           </div>
           <div className="min-w-0 leading-tight">
             <div className="flex items-center gap-2">
