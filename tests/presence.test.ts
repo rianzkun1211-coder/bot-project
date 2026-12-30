@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  buildPresenceReplyContext,
   getClassBlocks,
   getDoubleClassDays,
   getPresence,
@@ -47,6 +48,13 @@ describe("presence Laura", () => {
   test("weekend dan hari libur tidak ada kuliah", () => {
     expect(getClassBlocks(new Date("2026-12-27T10:00:00+07:00"), false)).toEqual([]);
     expect(getClassBlocks(new Date("2026-12-28T10:00:00+07:00"), true)).toEqual([]);
+  });
+
+  test("konteks nada forced, waited, dan study berbeda", () => {
+    expect(buildPresenceReplyContext("forced", 20)).toContain("ketus");
+    expect(buildPresenceReplyContext("forced", 80)).toContain("tsundere");
+    expect(buildPresenceReplyContext("waited", 50)).toContain("baru keluar kelas");
+    expect(buildPresenceReplyContext("study", 50)).toContain("sedang belajar");
   });
 
   test("di luar jadwal online, tengah malam tidur", () => {

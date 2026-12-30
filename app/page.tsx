@@ -8,6 +8,7 @@ import { MessageList } from "@/components/chat/MessageList";
 import type { Message, RelationshipBadge, VisibleItem } from "@/components/chat/types";
 import { compressImageFile } from "@/lib/image";
 import { getWibDateKey } from "@/lib/time";
+import { getPresence, type Presence } from "@/lib/presence";
 
 export default function Home() {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -34,6 +35,9 @@ export default function Home() {
   const [searchState, setSearchState] = useState<{ q: string; results: Message[] } | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [presence, setPresence] = useState<Presence | null>(null);
+  const [queuedMessageId, setQueuedMessageId] = useState<string | null>(null);
+  const autoReplyTriedRef = useRef<string | null>(null);
 
   async function loadRelationshipState() {
     try {
@@ -246,6 +250,13 @@ export default function Home() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, searchQuery]);
 
+  useEffect(() => {
+    const refresh = () => setPresence(getPresence());
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   async function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith("image/")) return;
@@ -302,6 +313,17 @@ export default function Home() {
       throw new Error("Gagal terhubung ke server AI.");
     }
 
+    if (res.headers.get("content-type")?.includes("application/json")) {
+      const data = await res.json().catch(() => null);
+      if (data?.queued) {
+        if (data.userMessageId && onUserMessageId) {
+          onUserMessageId(String(data.userMessageId));
+        }
+        return "queued" as const;
+      }
+      throw new Error("Gagal terhubung ke server AI.");
+    }
+
     const userMsgId = res.headers.get("X-User-Message-Id");
     if (userMsgId && onUserMessageId) {
       onUserMessageId(userMsgId);
@@ -328,6 +350,7 @@ export default function Home() {
         return next;
       });
     }
+    return "done" as const;
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -384,7 +407,7 @@ export default function Home() {
         }
       }
 
-      await streamChatRequest(
+      const result = await streamChatRequest(
         {
           sessionId,
           message: cleanText,
@@ -405,6 +428,11 @@ export default function Home() {
           });
         }
       );
+      if (result === "queued") {
+        // Hapus bubble assistant kosong, pesan user masuk antrean kuliah.
+        setMessages((prev) => prev.filter((_, idx) => idx !== userBubbleIndex + 1));
+        setQueuedMessageId("pending");
+      }
     } catch (err) {
       const isUploadError =
         err instanceof Error &&
@@ -431,6 +459,56 @@ export default function Home() {
       await loadRelationshipState();
     }
   }
+
+  const lastMessage = messages[messages.length - 1];
+  const pendingQueued =
+    queuedMessageId && lastMessage?.role === "user" ? lastMessage : null;
+
+  async function handleReplyNow() {
+    if (loading || !sessionId || !pendingQueued?.id) return;
+    const target = pendingQueued;
+    setLoading(true);
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: "", createdAt: new Date().toISOString() },
+    ]);
+    try {
+      await streamChatRequest({
+        sessionId,
+        message: target.content === "[Mengirim foto]" ? "" : target.content,
+        retry: true,
+        retryMessageId: target.id,
+        forceReply: true,
+      });
+      setQueuedMessageId(null);
+    } catch {
+      setMessages((prev) => {
+        const next = [...prev];
+        const lastIdx = next.length - 1;
+        if (lastIdx >= 0 && next[lastIdx].role === "assistant") {
+          next[lastIdx] = {
+            ...next[lastIdx],
+            content: "Error: gagal terhubung ke server AI.",
+            failed: true,
+          };
+        }
+        return next;
+      });
+    } finally {
+      setLoading(false);
+      await loadRelationshipState();
+    }
+  }
+
+  // Kelas selesai dan ada antrean: balas otomatis sekali.
+  useEffect(() => {
+    if (!pendingQueued?.id || loading) return;
+    if (presence?.status === "offline_hard") return;
+    if (autoReplyTriedRef.current === String(pendingQueued.id)) return;
+    autoReplyTriedRef.current = String(pendingQueued.id);
+    void handleReplyNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presence?.status, pendingQueued?.id, loading]);
 
   async function handleRetryFailed(assistantIndex: number) {
     if (loading || !sessionId) return;
@@ -652,6 +730,22 @@ export default function Home() {
             onStartEdit={startEditMessage}
             bottomRef={bottomRef}
           />
+
+          {pendingQueued && !loading ? (
+            <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-2.5 px-3 pb-1">
+              <p className="min-w-0 flex-1 text-xs text-[var(--text-secondary)]">
+                Laura sedang kuliah. Pesanmu tersimpan, dia akan membalas
+                sesudah kelas selesai.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleReplyNow()}
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-card-hover)]"
+              >
+                Balas sekarang
+              </button>
+            </div>
+          ) : null}
 
           <ChatInput
             input={input}

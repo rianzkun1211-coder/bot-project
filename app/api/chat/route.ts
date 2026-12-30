@@ -12,6 +12,11 @@ import { extractAndSaveUserMemories } from "@/lib/memory-extractor";
 import { downloadStorageImage } from "@/lib/storage";
 import { maybeAutoTitleSession } from "@/lib/sessions";
 import {
+  buildPresenceReplyContext,
+  getPresence,
+  type PresenceReplyMode,
+} from "@/lib/presence";
+import {
   isStoragePathForSession,
   isUuid,
   MAX_IMAGE_DATA_URL_CHARS,
@@ -38,7 +43,7 @@ function parseImageDataUrl(dataUrl: unknown): ParsedImage | null {
 
 export async function POST(req: Request) {
   try {
-    const { sessionId, message, imageData, storagePath, retry, retryMessageId } =
+    const { sessionId, message, imageData, storagePath, retry, retryMessageId, forceReply } =
       await req.json();
 
     if (!isUuid(sessionId)) {
@@ -100,11 +105,12 @@ export async function POST(req: Request) {
       id: unknown;
       content: string;
       image_url: string | null;
+      created_at: string | Date | null;
     } | null = null;
 
     if (isRetry) {
       const existingRes = await pool.query(
-        `select id, content, image_url from messages
+        `select id, content, image_url, created_at from messages
          where id = $1 and session_id = $2 and role = 'user'
          limit 1`,
         [retryMessageId, sessionId]
@@ -170,6 +176,25 @@ export async function POST(req: Request) {
       if (cleanMessage) {
         await maybeAutoTitleSession(sessionId, cleanMessage);
       }
+    }
+
+    // Kehadiran: saat kuliah pesan mengantre, kecuali user memaksa
+    // balas sekarang atau ini retry dari antrean itu sendiri.
+    const presence = getPresence();
+    const isForcedReply = forceReply === true;
+    if (
+      presence.status === "offline_hard" &&
+      !existingRetry &&
+      !isForcedReply
+    ) {
+      return Response.json(
+        {
+          queued: true,
+          userMessageId: userMessageId ? String(userMessageId) : null,
+          presence,
+        },
+        { status: 202 }
+      );
     }
 
     // Pada retry, trigger pause tidak diterapkan ulang: pesan aslinya
@@ -267,7 +292,21 @@ export async function POST(req: Request) {
     });
     const relationshipContext = buildRelationshipContext(relState);
     const summaryContext = buildSummaryContext(sessionSummary);
-    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}`;
+    const retryAgeMinutes = existingRetry?.created_at
+      ? (Date.now() - new Date(existingRetry.created_at).getTime()) / 60_000
+      : 0;
+    const replyMode: PresenceReplyMode | null =
+      presence.status === "offline_hard"
+        ? "forced"
+        : presence.activity === "belajar"
+          ? "study"
+          : existingRetry && retryAgeMinutes >= 10
+            ? "waited"
+            : null;
+    const presenceContext = replyMode
+      ? buildPresenceReplyContext(replyMode, relState.closeness)
+      : "";
+    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}${presenceContext}`;
 
     const stream = await ai.models.generateContentStream({
       model: GEMINI_MODEL,
