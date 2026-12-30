@@ -18,6 +18,7 @@ import {
 } from "@/lib/presence";
 import { buildWorldContext, parseLocationMarker } from "@/lib/world";
 import { getStoredLocation, saveLocation } from "@/lib/world-server";
+import { DOUBLE_BUBBLE_CONTEXT } from "@/lib/typing";
 import {
   isStoragePathForSession,
   isUuid,
@@ -314,7 +315,7 @@ export async function POST(req: Request) {
       storedWorld.location,
       storedWorld.updatedAt
     );
-    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}${presenceContext}${worldContext}`;
+    const systemInstruction = `${SYSTEM_PROMPT}${userContext}\n${timeContext}\n${relationshipContext}\n${summaryContext}${presenceContext}${worldContext}${DOUBLE_BUBBLE_CONTEXT}`;
 
     const stream = await ai.models.generateContentStream({
       model: GEMINI_MODEL,

@@ -3,6 +3,7 @@
 import { useRef, type RefObject } from "react";
 import { renderInlineMarkdown } from "@/lib/formatMessage";
 import { formatDayDivider, formatTimeWib } from "@/lib/time";
+import { splitBubbles } from "@/lib/typing";
 import type { VisibleItem } from "./types";
 
 type MessageListProps = {
@@ -157,14 +158,28 @@ export function MessageList({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <p className="whitespace-pre-wrap leading-relaxed">
-                    {msg.content
-                      ? renderInlineMarkdown(msg.content)
-                      : loading && originalIndex === totalMessages - 1
-                        ? "..."
-                        : ""}
-                  </p>
+                ) : msg.content ? (
+                    <div className="space-y-2">
+                      {splitBubbles(msg.content).map((bubble, bubbleIdx) => (
+                        <p
+                          key={bubbleIdx}
+                          className="whitespace-pre-wrap leading-relaxed"
+                        >
+                          {renderInlineMarkdown(bubble)}
+                        </p>
+                      ))}
+                    </div>
+                  ) : loading && originalIndex === totalMessages - 1 ? (
+                    <p
+                      className="flex items-center gap-1 py-1"
+                      aria-label="Laura sedang mengetik"
+                    >
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70 [animation-delay:150ms]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70 [animation-delay:300ms]" />
+                    </p>
+                  ) : (
+                    <p className="whitespace-pre-wrap leading-relaxed" />
                 )}
 
                 {msg.role === "assistant" && msg.failed && !loading && (

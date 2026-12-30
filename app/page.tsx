@@ -9,6 +9,7 @@ import type { Message, RelationshipBadge, VisibleItem } from "@/components/chat/
 import { compressImageFile } from "@/lib/image";
 import { getWibDateKey } from "@/lib/time";
 import { getPresence, type Presence } from "@/lib/presence";
+import { typingDelayMs } from "@/lib/typing";
 
 export default function Home() {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -303,6 +304,10 @@ export default function Home() {
     payload: Record<string, unknown>,
     onUserMessageId?: (id: string) => void
   ) {
+    // Jeda mengetik singkat supaya balasan tidak muncul instan.
+    await new Promise((resolve) =>
+      setTimeout(resolve, typingDelayMs(getPresence().activity))
+    );
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
