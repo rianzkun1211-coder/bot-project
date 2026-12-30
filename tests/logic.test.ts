@@ -76,18 +76,45 @@ describe("decideProactive", () => {
     ).toEqual(expect.objectContaining({ action: "skip", reason: "paused_by_user" }));
   });
 
-  test("maksimal 2 pesan proaktif per hari", () => {
-    expect(decideProactive(input({ proactiveCountToday: 2 }))).toEqual(
+  test("maksimal 3 pesan proaktif per hari", () => {
+    expect(decideProactive(input({ proactiveCountToday: 3 }))).toEqual(
       expect.objectContaining({ action: "skip", reason: "daily_limit" })
     );
   });
 
-  test("jeda minimal 6 jam antar pesan proaktif", () => {
+  test("jeda minimal 3 jam antar pesan proaktif", () => {
     expect(
       decideProactive(
-        input({ lastProactiveAt: new Date("2026-12-26T13:00:00+07:00") })
+        input({ lastProactiveAt: new Date("2026-12-26T14:00:00+07:00") })
       )
     ).toEqual(expect.objectContaining({ action: "skip", reason: "cooldown" }));
+  });
+
+  test("tidak menyapa duluan saat Laura kuliah atau belajar", () => {
+    expect(
+      decideProactive(input({ presenceActivity: "kuliah", hoursSinceUser: 10 }))
+    ).toEqual(expect.objectContaining({ action: "skip", reason: "laura_busy" }));
+    expect(
+      decideProactive(input({ presenceActivity: "belajar", hoursSinceUser: 10 }))
+    ).toEqual(expect.objectContaining({ action: "skip", reason: "laura_busy" }));
+  });
+
+  test("jangkar sesudah kuliah dan sesudah belajar", () => {
+    expect(
+      decideProactive(
+        input({
+          hourWib: 15,
+          minuteWib: 15 * 60 + 45,
+          lastClassEndMinute: 15 * 60 + 30,
+          hoursSinceUser: 2,
+        })
+      )
+    ).toEqual(expect.objectContaining({ action: "send", trigger: "after_class" }));
+    expect(
+      decideProactive(
+        input({ hourWib: 20, minuteWib: 20 * 60 + 15, hoursSinceUser: 2 })
+      )
+    ).toEqual(expect.objectContaining({ action: "send", trigger: "after_study" }));
   });
 
   test("skenario sehari: sapaan pagi, user balas, hilang, disapa lagi sore", () => {

@@ -16,6 +16,7 @@ import { getWibParts, hoursBetween, startOfWibDay } from "@/lib/time";
 import { buildSummaryContext, getSessionSummary } from "@/lib/summary";
 import { getMostActiveSessionId } from "@/lib/sessions";
 import { sendPushToAll } from "@/lib/push";
+import { buildPresenceReplyContext, getPresence } from "@/lib/presence";
 
 
 /**
@@ -53,6 +54,77 @@ export async function GET(req: Request) {
       return NextResponse.json({ skipped: "no_session", dryRun });
     }
 
+    const presence = getPresence(now);
+
+    // Antrean kuliah: kalau kelas sudah selesai dan pesan terakhir
+    // user belum terbalas, balas sekarang dari latar + push, tanpa
+    // menunggu halaman chat dibuka. dryRun tidak memproses antrean.
+    if (!dryRun && presence.status !== "offline_hard") {
+      const queuedRes = await pool.query(
+        `select id, content, created_at from messages
+         where session_id = $1 and role = 'user'
+           and created_at < now() - interval '5 minutes'
+           and not exists (
+             select 1 from messages a
+             where a.session_id = $1 and a.role = 'assistant' and a.id > messages.id
+           )
+         order by id desc limit 1`,
+        [sessionId]
+      );
+      const queued = queuedRes.rows[0];
+      if (queued) {
+        const relForQueue = await getRelationshipState();
+        const [userContext, summary] = await Promise.all([
+          getUserMemoryContext(20),
+          getSessionSummary(sessionId),
+        ]);
+        const timeContext = await buildTimeContext(queued.created_at);
+        const systemInstruction = buildLauraPrompt({
+          extraContext: `${buildRelationshipContext(relForQueue, now)}\n${buildSummaryContext(summary)}${userContext}\n${timeContext}${buildPresenceReplyContext("waited", relForQueue.closeness)}`,
+        });
+        const historyRes = await pool.query(
+          `select role, content from (
+             select id, role, content from messages
+             where session_id = $1 order by id desc limit 20
+           ) sub order by id asc`,
+          [sessionId]
+        );
+        const aiRes = await ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: historyRes.rows.map(
+            (m: { role: string; content: string }) => ({
+              role: m.role === "assistant" ? "model" : "user",
+              parts: [{ text: m.content }],
+            })
+          ),
+          config: { systemInstruction, temperature: 0.9 },
+        });
+        const text = aiRes.text?.trim();
+        if (text) {
+          // Cek ulang sebelum insert: halaman chat mungkin sudah
+          // membalas antrean yang sama barusan.
+          const recheck = await pool.query(
+            `select 1 from messages
+             where session_id = $1 and role = 'assistant' and id > $2 limit 1`,
+            [sessionId, queued.id]
+          );
+          if (!recheck.rows[0]) {
+            await pool.query(
+              `insert into messages (session_id, role, content)
+               values ($1, 'assistant', $2)`,
+              [sessionId, text]
+            );
+            await sendPushToAll({
+              title: "Laura",
+              body: text.slice(0, 140),
+              url: "/",
+            });
+            return NextResponse.json({ ok: true, queuedReply: true });
+          }
+        }
+      }
+    }
+
     const [rel, stateRes, countRes] = await Promise.all([
       getRelationshipState(),
       pool.query(
@@ -81,6 +153,12 @@ export async function GET(req: Request) {
       pausedUntil,
       proactiveCountToday,
       now,
+      minuteWib: wib.hour * 60 + wib.minute,
+      presenceActivity: presence.activity,
+      lastClassEndMinute:
+        presence.classBlocks.length > 0
+          ? presence.classBlocks[presence.classBlocks.length - 1].endMinute
+          : null,
     });
 
     if (dryRun) {
@@ -130,7 +208,7 @@ export async function GET(req: Request) {
     }
 
     // Kalau generate/insert gagal, kembalikan last_proactive_at ke nilai
-    // sebelumnya supaya Laura tidak terkunci cooldown 6 jam padahal
+    // sebelumnya supaya Laura tidak terkunci cooldown 3 jam padahal
     // pesannya tidak pernah terkirim.
     const releaseClaim = async () => {
       try {
@@ -183,7 +261,7 @@ export async function GET(req: Request) {
         "Kirim 1 pesan chat pembuka yang natural dan singkat (1-2 kalimat saja, maksimal 3 kalimat kalau perlu).",
         "Jika jam saat ini sudah malam (20:00-22:59 WIB), sesuaikan nada biar lebih santai/mengantuk.",
         "Jika relevan, selipkan follow-up tipis dari obrolan terakhir di bawah (jangan dipaksakan kalau cuma sapaan).",
-        `Konteks: ${buildProactiveTriggerLabel(triggerType, hoursSinceUser)}`,
+        `Konteks: ${buildProactiveTriggerLabel(triggerType, hoursSinceUser, rel.closeness)}`,
         recentTranscript ? `\nCuplikan obrolan terakhir:\n${recentTranscript}` : "",
       ].join("\n");
 

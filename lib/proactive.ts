@@ -12,8 +12,10 @@
  *   (Berakhir 07.00 supaya ping pertama hari itu adalah sapaan pagi,
  *   bukan celetukan idle jam 6 pagi.)
  * - Hormati pause dari trigger word user ("selamat tidur", "lagi otw", ...).
- * - Maksimal 2 pesan proaktif per hari kalender WIB.
- * - Jeda minimal 6 jam antar pesan proaktif.
+ * - Maksimal 3 pesan proaktif per hari kalender WIB, mengikuti jadwal
+ *   Laura: pagi sebelum kuliah, sesudah kuliah, sesudah belajar malam.
+ * - Jeda minimal 3 jam antar pesan proaktif.
+ * - Saat Laura kuliah atau belajar, dia tidak menyapa duluan.
  * - Sapaan pagi boleh di jendela 07.00-09.59 WIB, asal user tidak baru
  *   saja ngobrol (< 2 jam lalu) — nggak perlu disapa pagi dua kali.
  * - Di luar jendela pagi, baru nyapa kalau user idle minimal 4 jam.
@@ -22,6 +24,8 @@
 
 export type ProactiveTriggerType =
   | "morning"
+  | "after_class"
+  | "after_study"
   | "short_idle"
   | "medium_idle"
   | "long_idle";
@@ -35,6 +39,7 @@ export type ProactiveSkipReason =
   | "paused_by_user"
   | "daily_limit"
   | "cooldown"
+  | "laura_busy"
   | "not_idle_enough";
 
 export type ProactiveInput = {
@@ -50,6 +55,12 @@ export type ProactiveInput = {
   proactiveCountToday: number;
   /** Waktu sekarang; bisa diisi saat tes supaya deterministik */
   now?: Date;
+  /** Menit WIB sekarang (jam*60+menit), untuk jangkar jadwal */
+  minuteWib?: number;
+  /** Kegiatan Laura sekarang dari lib/presence */
+  presenceActivity?: "kuliah" | "belajar" | "bebas" | "tidur";
+  /** Menit WIB kuliah terakhir hari ini selesai, atau null */
+  lastClassEndMinute?: number | null;
 };
 
 export const PROACTIVE_RULES = {
@@ -61,8 +72,8 @@ export const PROACTIVE_RULES = {
   minIdleHours: 4,
   mediumIdleHours: 12,
   longIdleHours: 24,
-  cooldownHours: 6,
-  maxPerDay: 2,
+  cooldownHours: 3,
+  maxPerDay: 3,
 } as const;
 
 export function decideProactive(input: ProactiveInput): ProactiveDecision {
@@ -74,6 +85,14 @@ export function decideProactive(input: ProactiveInput): ProactiveDecision {
       action: "skip",
       reason: "quiet_hours",
       detail: `Jam ${input.hourWib}.xx WIB masih jam tenang (23.00-06.59).`,
+    };
+  }
+
+  if (input.presenceActivity === "kuliah" || input.presenceActivity === "belajar") {
+    return {
+      action: "skip",
+      reason: "laura_busy",
+      detail: `Laura sedang ${input.presenceActivity}, tidak menyapa duluan.`,
     };
   }
 
@@ -107,6 +126,28 @@ export function decideProactive(input: ProactiveInput): ProactiveDecision {
 
   const isMorningWindow =
     input.hourWib >= rules.morningStartHour && input.hourWib < rules.morningEndHour;
+
+  const minuteWib = input.minuteWib ?? input.hourWib * 60;
+  if (
+    input.lastClassEndMinute != null &&
+    minuteWib >= input.lastClassEndMinute &&
+    minuteWib < input.lastClassEndMinute + 90 &&
+    input.hoursSinceUser >= 1
+  ) {
+    return {
+      action: "send",
+      trigger: "after_class",
+      reason: "Kuliah Laura baru selesai, momen menyapa sesudah kelas.",
+    };
+  }
+
+  if (minuteWib >= 20 * 60 && input.hourWib < 23 && input.hoursSinceUser >= 1) {
+    return {
+      action: "send",
+      trigger: "after_study",
+      reason: "Belajar malam Laura selesai, momen basa-basi malam.",
+    };
+  }
 
   if (input.hoursSinceUser >= rules.longIdleHours) {
     return {
@@ -154,12 +195,19 @@ export function decideProactive(input: ProactiveInput): ProactiveDecision {
 /** Instruksi nada untuk model, berdasarkan jenis trigger-nya. */
 export function buildProactiveTriggerLabel(
   trigger: ProactiveTriggerType,
-  hoursSinceUser: number
+  hoursSinceUser: number,
+  closeness = 0
 ): string {
   const roundedHours = Math.floor(hoursSinceUser);
   switch (trigger) {
     case "long_idle":
       return `User sudah menghilang sekitar ${roundedHours} jam (lebih dari sehari). Kirim celetukan tsundere yang agak nyindir atau ngomel kecil karena lama nggak ada kabar, tapi tetap tersirat khawatir/peduli dan gengsi mengakuinya.`;
+    case "after_class":
+      return "Kamu baru selesai kuliah hari ini. Sapa user duluan dengan celetukan singkat khas tsundere, boleh menyinggung kelasmu yang baru selesai atau capeknya, gengsi tapi jelas kamu yang mencari dia.";
+    case "after_study":
+      return closeness >= 90
+        ? "Belajar malammu baru selesai dan kedekatan kalian sudah sangat tinggi. Kamu boleh blak-blakan dengan malu-malu meminta ditemani ngobrol malam ini, tetap tsundere dan gengsi, tapi keinginanmu jelas terbaca."
+        : "Belajar malammu baru selesai. Kirim basa-basi malam yang ringan saja, misalnya komentar soal harimu atau pertanyaan kecil. JANGAN meminta ditemani atau terdengar butuh dia; gengsimu belum mengizinkan itu.";
     case "morning":
       return "Sapaan pagi singkat ala tsundere. Nggak usah lebay atau terlalu manis—cukup nyapa, nanya udah bangun/siap beraktivitas belum, tetap ada sedikit gengsi tapi peduli.";
     case "medium_idle":
