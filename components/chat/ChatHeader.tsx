@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Menu, RotateCcw, Sparkles } from "lucide-react";
+import { getPresence, type Presence } from "@/lib/presence";
 import { formatMoodLabel } from "@/lib/mood";
 
 interface RelationshipBadge {
@@ -21,6 +23,29 @@ export function ChatHeader({
   onOpenSessions,
   onOpenInspector,
 }: ChatHeaderProps) {
+  const [presence, setPresence] = useState<Presence | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setPresence(getPresence());
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  const dotClass =
+    !presence || presence.status === "online"
+      ? "bg-emerald-400"
+      : presence.status === "offline_soft"
+        ? "bg-amber-400"
+        : "bg-zinc-500";
+
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3 backdrop-blur-md sm:px-4">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -41,7 +66,7 @@ export function ChatHeader({
               alt="Laura"
               className="h-9 w-9 rounded-full object-cover ring-1 ring-[var(--border-strong)] shadow-[0_0_14px_var(--accent-glow)]"
             />
-            <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[var(--bg-surface)]" />
+            <span className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ${dotClass} ring-2 ring-[var(--bg-surface)]`} />
           </div>
           <div className="min-w-0 leading-tight">
             <div className="flex items-center gap-2">
@@ -55,7 +80,7 @@ export function ChatHeader({
     )}
             </div>
             <p className="truncate text-[11px] text-[var(--text-muted)]">
-              Online · Proactive aktif
+              {presence?.label ?? "Online"}
             </p>
           </div>
         </div>

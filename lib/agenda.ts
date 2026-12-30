@@ -3,15 +3,16 @@
  * WIB, jadi sepanjang hari ceritanya sama (pagi bilang ada kelas, sore
  * tetap nyambung), dan berganti sendiri keesokan harinya tanpa database.
  */
+import { buildPresenceContext } from "@/lib/presence";
 
 const WEEKDAY_AGENDAS = [
-  "kelas pagi, lalu lanjut nugas di perpustakaan sampai sore",
-  "kelas siang, pagi ini beres-beres kos dan laundry dulu",
-  "kuliah seharian, pulang sore langsung rebahan sebentar sebelum nugas",
-  "kelas pagi, siangnya hangout sebentar sama teman sekelas",
-  "tidak ada kelas hari ini, fokus nugas dan baca materi di kos",
-  "kelas sore, paginya santai sambil nyicil tugas dan belanja keperluan kos",
-  "webinar pagi demi sertifikat, siangnya kelas seperti biasa",
+  "di luar jam kuliah, lanjut nugas di perpustakaan",
+  "di luar jam kuliah, beres-beres kos dan laundry",
+  "pulang kuliah langsung rebahan sebentar sebelum belajar malam",
+  "di luar jam kuliah, hangout sebentar sama teman sekelas",
+  "di luar jam kuliah, fokus nugas dan baca materi di kos",
+  "di luar jam kuliah, santai sambil nyicil tugas dan belanja keperluan kos",
+  "di luar jam kuliah, ikut webinar demi sertifikat",
 ];
 
 const WEEKEND_AGENDAS = [
@@ -51,5 +52,6 @@ export function getDailyAgenda(now: Date = new Date(), isHoliday = false): strin
 }
 
 export function buildAgendaContext(now: Date = new Date(), isHoliday = false): string {
-  return `- Agenda Laura hari ini: ${getDailyAgenda(now, isHoliday)}. Ceritakan konsisten dengan ini kalau ditanya sedang apa; jangan mengarang agenda lain yang bertabrakan.`;
+  return `- Agenda Laura hari ini: ${getDailyAgenda(now, isHoliday)}. Ceritakan konsisten dengan ini kalau ditanya sedang apa; jangan mengarang agenda lain yang bertabrakan.
+${buildPresenceContext(now, isHoliday)}`;
 }
