@@ -4,12 +4,40 @@
  * chat beneran. Topik serius tetap satu bubble utuh.
  */
 
+function hashContent(content: string): number {
+  let hash = 0;
+  for (let i = 0; i < content.length; i++) {
+    hash = (hash * 31 + content.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+/**
+ * Typo langka yang dikoreksi sendiri, seperti orang chat beneran.
+ * Deterministik dari isi pesan supaya tidak berubah tiap render,
+ * kira-kira 1 dari 25 balasan pendek. Laura perfeksionis, jadi
+ * koreksinya selalu menyusul sebagai bubble "*kata".
+ */
+export function maybeTypoBubbles(parts: string[]): string[] {
+  const joined = parts.join("\n\n");
+  if (joined.length > 280 || hashContent(joined) % 25 !== 0) return parts;
+  const words = joined.match(/[A-Za-z]{5,}/g);
+  if (!words || words.length === 0) return parts;
+  const word = words[hashContent(joined) % words.length];
+  const at = 1 + (hashContent(word) % (word.length - 2));
+  const typo =
+    word.slice(0, at) + word[at + 1] + word[at] + word.slice(at + 2);
+  if (typo === word) return parts;
+  const replaced = joined.replace(word, typo);
+  return [...replaced.split(/\n{2,}/), `*${word.toLowerCase()}`];
+}
+
 export function splitBubbles(content: string): string[] {
   const parts = content
     .split(/\n{2,}/)
     .map((part) => part.trim())
     .filter(Boolean);
-  return parts.length > 0 ? parts : [content];
+  return maybeTypoBubbles(parts.length > 0 ? parts : [content]);
 }
 
 /** Jeda sebelum balasan mulai tampil, milidetik. */
