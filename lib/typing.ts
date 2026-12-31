@@ -17,9 +17,10 @@ export function typingDelayMs(
   activity: "kuliah" | "belajar" | "bebas" | "tidur" | undefined,
   random: () => number = Math.random
 ): number {
-  // Diganggu di kelas atau lagi belajar: balas cepat dan singkat.
+  // Diganggu di kelas atau lagi belajar: dia tidak langsung
+  // membalas, ada jeda karena fokusnya terbagi.
   if (activity === "kuliah" || activity === "belajar") {
-    return 400 + Math.floor(random() * 500);
+    return 1800 + Math.floor(random() * 2200);
   }
   // Bebas: jeda manusiawi, tidak instan, tidak lelet.
   return 700 + Math.floor(random() * 900);

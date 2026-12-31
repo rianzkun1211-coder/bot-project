@@ -10,10 +10,10 @@ describe("ritme mengetik Laura", () => {
     expect(splitBubbles("Satu pesan utuh.")).toEqual(["Satu pesan utuh."]);
   });
 
-  test("jeda mengetik lebih singkat saat kuliah atau belajar", () => {
+  test("jeda mengetik lebih lama saat kuliah atau belajar", () => {
     const busy = typingDelayMs("kuliah", () => 0.5);
     const free = typingDelayMs("bebas", () => 0.5);
-    expect(busy < free).toBe(true);
+    expect(busy > free).toBe(true);
     expect(free >= 700 && free <= 1600).toBe(true);
   });
 });

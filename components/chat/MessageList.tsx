@@ -113,14 +113,6 @@ export function MessageList({
                     : "border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
                 }`}
               >
-                {msg.role === "assistant" && msg.isProactive && (
-                  <div className="mb-1">
-                    <span className="inline-block rounded-full border border-violet-400/30 bg-violet-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-200">
-                      Proaktif
-                    </span>
-                  </div>
-                )}
-
                 {msg.imageUrl && (
                   // Signed URL / data URL dinamis dari storage privat;
                   // next/image tidak cocok untuk sumber seperti ini.

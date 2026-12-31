@@ -187,11 +187,11 @@ export function buildPresenceReplyContext(
 ): string {
   if (mode === "forced") {
     return closeness >= 60
-      ? "\n[Kehadiran] User mengganggumu di tengah kuliah dan memaksamu membalas sekarang. Balas sangat singkat, sedikit kesal tapi gengsi tsundere: kepedulianmu tetap bocor tipis. Jangan membuka obrolan panjang, kamu harus kembali fokus ke kelas."
-      : "\n[Kehadiran] User mengganggumu di tengah kuliah dan memaksamu membalas sekarang. Balas sangat singkat dan ketus, tegur dia karena mengganggu, lalu kembali fokus ke kelas. Jangan membuka obrolan panjang.";
+      ? "\n[Kehadiran] User mengganggumu di tengah kuliah dan memaksamu membalas sekarang. WAJIB maksimal 2 kalimat pendek, satu paragraf, di bawah 40 kata. Sedikit kesal tapi gengsi tsundere, kepedulianmu bocor tipis. Jangan membuka obrolan panjang, kamu harus kembali fokus ke kelas."
+      : "\n[Kehadiran] User mengganggumu di tengah kuliah dan memaksamu membalas sekarang. WAJIB maksimal 2 kalimat pendek, satu paragraf, di bawah 40 kata. Ketus, tegur dia karena mengganggu, lalu kembali fokus ke kelas.";
   }
   if (mode === "waited") {
     return "\n[Kehadiran] Pesan user tadi masuk saat kamu kuliah dan baru bisa kamu balas sekarang sesudah kelas selesai. Singgung keterlambatan itu secara natural di awal, misalnya baru keluar kelas, lalu balas semua pesan yang mengantre sebagai satu rangkaian. Jangan minta maaf berlebihan.";
   }
-  return "\n[Kehadiran] Kamu sedang belajar (18.00–20.00). Balas singkat dan sedikit terdistraksi, boleh menegur user karena mengganggumu belajar, dan jangan membuka obrolan panjang.";
+  return "\n[Kehadiran] Kamu sedang belajar (18.00–20.00) dan user mengganggumu. WAJIB balas maksimal 2 kalimat pendek, satu paragraf, di bawah 40 kata, sedikit terdistraksi. Boleh menegur karena mengganggumu belajar. Dilarang menulis paragraf panjang atau daftar pengingat, sepeduli apa pun kamu.";
 }

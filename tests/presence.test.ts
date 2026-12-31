@@ -51,10 +51,10 @@ describe("presence Laura", () => {
   });
 
   test("konteks nada forced, waited, dan study berbeda", () => {
-    expect(buildPresenceReplyContext("forced", 20)).toContain("ketus");
+    expect(buildPresenceReplyContext("forced", 20)).toContain("Ketus");
     expect(buildPresenceReplyContext("forced", 80)).toContain("tsundere");
     expect(buildPresenceReplyContext("waited", 50)).toContain("baru keluar kelas");
-    expect(buildPresenceReplyContext("study", 50)).toContain("sedang belajar");
+    expect(buildPresenceReplyContext("study", 50)).toContain("maksimal 2 kalimat");
   });
 
   test("di luar jadwal online, tengah malam tidur", () => {
